@@ -1,0 +1,26 @@
+{
+  "name": "albion-profitable-crafts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Calcul de rentabilité du craft pour Albion Online, publié en site statique.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "recipes": "node scripts/extract-recipes.ts",
+    "probe": "node scripts/probe-api.ts",
+    "bonuses": "node scripts/extract-bonuses.ts",
+    "report": "node scripts/report.ts",
+    "site": "node scripts/serve.ts",
+    "build:engine": "tsc -p tsconfig.site.json",
+    "build:data": "node scripts/build-site-data.ts",
+    "build:site": "npm run build:engine && npm run build:data"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
