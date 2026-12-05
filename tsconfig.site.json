@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": [],
+    "noEmit": false,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "src",
+    "outDir": "site/engine",
+    "sourceMap": false
+  },
+  "include": [
+    "src/calc/*.ts",
+    "src/site/*.ts",
+    "src/recipes/types.ts",
+    "src/recipes/helpers.ts",
+    "src/recipes/bonuses.ts",
+    "src/api/types.ts"
+  ]
+}

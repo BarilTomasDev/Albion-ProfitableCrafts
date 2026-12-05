@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Albion – routes de craft rentables</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="page">
+    <header class="top">
+      <div>
+        <h1>Routes de craft rentables</h1>
+        <p id="snapshot" class="muted">Chargement des données…</p>
+      </div>
+      <p id="status" class="muted" aria-live="polite"></p>
+    </header>
+
+    <section class="panel" aria-label="Paramètres de calcul">
+      <h2>Paramètres de calcul</h2>
+      <div class="fields">
+        <label class="check"><input id="p-premium" type="checkbox" checked> Compte Premium</label>
+        <label>Bonus de qualité
+          <select id="p-quality"></select>
+        </label>
+        <label>Âge maximal des prix
+          <select id="p-age">
+            <option value="2">2 h</option>
+            <option value="6">6 h</option>
+            <option value="12">12 h</option>
+            <option value="24" selected>24 h</option>
+          </select>
+        </label>
+        <label>Frais de station par craft
+          <input id="p-station" type="number" min="0" step="10" value="0" inputmode="numeric">
+        </label>
+        <label>Bonus de production du jour (%)
+          <input id="p-daily" type="number" min="0" max="100" step="1" value="0" inputmode="numeric">
+        </label>
+        <label>Transport par déplacement
+          <input id="p-transport" type="number" min="0" step="100" value="0" inputmode="numeric">
+        </label>
+        <label>Crafts par voyage
+          <input id="p-trip" type="number" min="1" step="1" value="50" inputmode="numeric">
+        </label>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Filtres">
+      <h2>Filtres</h2>
+      <div class="fields">
+        <label>Recherche
+          <input id="f-search" type="search" placeholder="Nom de l'item" autocomplete="off">
+        </label>
+        <label>Catégorie
+          <select id="f-category"><option value="">Toutes</option></select>
+        </label>
+        <label>Tier
+          <select id="f-tier"><option value="">T4 à T8</option></select>
+        </label>
+        <label>Déplacements
+          <select id="f-scenario"></select>
+        </label>
+        <label>Vente
+          <select id="f-sell"><option value="">Toutes les villes</option></select>
+        </label>
+      </div>
+    </section>
+
+    <p id="count" class="muted" aria-live="polite"></p>
+
+    <section class="table-wrap" aria-label="Résultats">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="name" scope="col">Item</th>
+            <th scope="col">Itinéraire (achat, craft, vente)</th>
+            <th data-sort="profit" scope="col" class="num">Profit par craft</th>
+            <th data-sort="quantity" scope="col" class="num">Crafts par jour</th>
+            <th data-sort="dailyProfit" scope="col" class="num accent">Profit par jour</th>
+            <th data-sort="ageHours" scope="col">Confiance</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <footer class="muted">
+      Le profit par jour plafonne les crafts au volume réellement vendu sur les 7 derniers jours et s'appuie sur le prix moyen de la semaine.
+      Il ne tient pas compte de la profondeur du carnet d'ordres. Frais de station et transport sont ceux que tu renseignes (0 par défaut).
+      Confiance : A = prix de 2 h au plus, B = 6 h au plus, C = plus anciens.
+    </footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

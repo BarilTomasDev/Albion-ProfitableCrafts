@@ -1,0 +1,259 @@
+import { HistoryBook, isReliable, verifyRoutes } from "./engine/calc/liquidity.js";
+import { PriceBook } from "./engine/calc/price-book.js";
+import { QUALITY_BONUS_PRESETS } from "./engine/calc/quality.js";
+import { SCENARIOS, bestPerKey } from "./engine/calc/ranking.js";
+import { computeRoutes, defaultParams, selectScope } from "./engine/calc/routes.js";
+import { decodeHistory, decodePrices } from "./engine/site/snapshot.js";
+
+const CATEGORY_LABELS = {
+  tools: "Outils",
+  gatherergear: "Tenues de récolte",
+  bag: "Sacs",
+  cape: "Capes",
+  sword: "Épées",
+  bow: "Arcs",
+  crossbow: "Arbalètes",
+  dagger: "Dagues",
+  axe: "Haches",
+  hammer: "Marteaux",
+  mace: "Masses",
+  spear: "Lances",
+  quarterstaff: "Bâtons",
+  knuckles: "Poings",
+  firestaff: "Bâtons de feu",
+  froststaff: "Bâtons de givre",
+  holystaff: "Bâtons sacrés",
+  arcanestaff: "Bâtons arcaniques",
+  cursestaff: "Bâtons maudits",
+  naturestaff: "Bâtons de nature",
+  shapeshifterstaff: "Bâtons de métamorphe",
+  offhand: "Mains gauches",
+  plate_armor: "Armures de plaques",
+  plate_helmet: "Casques de plaques",
+  plate_shoes: "Bottes de plaques",
+  leather_armor: "Armures de cuir",
+  leather_helmet: "Capuches de cuir",
+  leather_shoes: "Bottes de cuir",
+  cloth_armor: "Robes",
+  cloth_helmet: "Capuches de tissu",
+  cloth_shoes: "Sandales",
+};
+
+const SCENARIO_LABELS = {
+  free: "Libre",
+  "one-buy-city": "Une seule ville d'achat",
+  "buy-where-you-craft": "Achat dans la ville de craft",
+  "one-city": "Tout dans une ville",
+};
+
+const PRESET_LABELS = { none: "Aucun (0)", mid: "Moyen (500)", max: "Maximum (1 000)" };
+
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Math.round(n).toLocaleString("fr-FR");
+const categoryLabel = (c) => CATEGORY_LABELS[c] ?? (c ? c.replaceAll("_", " ") : "Autre");
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else node.setAttribute(k, v);
+  }
+  for (const child of children) node.append(child);
+  return node;
+}
+
+function fillSelect(select, options) {
+  for (const [value, label] of options) select.append(el("option", { value }, label));
+}
+
+const state = {
+  snapshot: null,
+  scope: [],
+  prices: [],
+  history: null,
+  /** Verified, reliable routes for the current calculation parameters. */
+  reliable: [],
+  sort: { key: "dailyProfit", dir: -1 },
+  open: new Set(),
+};
+
+const number = (id, fallback = 0) => {
+  const value = Number($(id).value);
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+};
+
+/** Runs the engine on the snapshot with the parameters of the page. */
+function recompute() {
+  const started = performance.now();
+  const params = {
+    ...defaultParams,
+    premium: $("p-premium").checked,
+    qualityBonus: QUALITY_BONUS_PRESETS[$("p-quality").value],
+    stationFeePerCraft: number("p-station"),
+    dailyBonus: number("p-daily") / 100,
+    transportCostPerLeg: number("p-transport"),
+    craftsPerTrip: Math.max(1, number("p-trip", 50)),
+    sourcing: "both",
+  };
+  const book = new PriceBook(state.prices, state.snapshot.generatedAt, Number($("p-age").value));
+  const routes = computeRoutes(state.scope, book, state.snapshot.bonuses, params);
+  const verified = verifyRoutes(routes.filter((r) => r.profit > 0), state.history);
+  state.reliable = verified.filter(isReliable);
+  $("status").textContent = `${routes.length.toLocaleString("fr-FR")} combinaisons calculées en ${Math.round(performance.now() - started)} ms`;
+  render();
+}
+
+function currentRows() {
+  const search = $("f-search").value.trim().toLowerCase();
+  const category = $("f-category").value;
+  const tier = $("f-tier").value;
+  const sell = $("f-sell").value;
+  const scenario = SCENARIOS.find((s) => s.name === $("f-scenario").value) ?? SCENARIOS[0];
+
+  const matches = state.reliable.filter(
+    (r) =>
+      scenario.match(r) &&
+      (!search || (r.name ?? r.itemId).toLowerCase().includes(search)) &&
+      (!category || r.category === category) &&
+      (!tier || r.tier === Number(tier)) &&
+      (!sell || r.sellCity === sell),
+  );
+  // One line per item: its best remaining route.
+  const rows = [...bestPerKey(matches, (r) => r.itemId, (r) => r.check.realisticProfit).values()];
+  const value = {
+    name: (r) => r.name ?? "",
+    profit: (r) => r.check.anchoredProfit,
+    quantity: (r) => r.check.realisticQty,
+    dailyProfit: (r) => r.check.realisticProfit,
+    ageHours: (r) => r.worstAgeHours,
+  }[state.sort.key];
+  const { dir } = state.sort;
+  rows.sort((a, b) => (state.sort.key === "name" ? dir * value(a).localeCompare(value(b), "fr") : dir * (value(a) - value(b))));
+  return rows;
+}
+
+function detailRow(r) {
+  const materials = el("ul");
+  for (const m of r.materials) {
+    materials.append(el("li", {}, el("span", {}, `${m.count} × ${m.id} (${m.city})`), el("span", {}, fmt(m.count * m.unitPrice))));
+  }
+  const mix = el("ul");
+  for (const q of r.qualityMix) {
+    mix.append(el("li", {}, el("span", {}, `Qualité ${q.quality} · ${(q.share * 100).toFixed(1)} %`), el("span", {}, fmt(q.price))));
+  }
+  const facts = el("ul");
+  const add = (label, value) => facts.append(el("li", {}, el("span", {}, label), el("span", {}, value)));
+  add("Retour de ressources", `${(r.returnRate * 100).toFixed(1)} %`);
+  add("Coût des matériaux", fmt(r.materialsCost));
+  add("Frais de station", fmt(r.stationFee));
+  add("Transport par craft", fmt(r.transportCost));
+  add("Déplacements", String(r.legs));
+  add("Vendu par jour (toutes qualités)", fmt(r.check.totalVolumePerDay));
+  const section = (title, body) => el("div", {}, el("h3", {}, title), body);
+  return el(
+    "tr",
+    { class: "detail" },
+    el("td", { colspan: "6" }, el("div", { class: "detail-grid" }, section("Matériaux", materials), section("Prix de vente par qualité", mix), section("Détails", facts))),
+  );
+}
+
+function render() {
+  const rows = currentRows();
+  const body = $("rows");
+  body.replaceChildren();
+  $("count").textContent = `${rows.length} items`;
+  if (rows.length === 0) {
+    body.append(el("tr", {}, el("td", { colspan: "6", class: "empty" }, "Aucune route ne correspond à ces filtres.")));
+  }
+  for (const r of rows) {
+    const path = el(
+      "div",
+      { class: "path" },
+      el("span", { class: "buy" }, r.buyCities.join(", ")),
+      el("span", { class: "arrow", "aria-hidden": "true" }, "→"),
+      el("span", { class: "craft" }, r.craftCity),
+      el("span", { class: "arrow", "aria-hidden": "true" }, "→"),
+      el("span", { class: "sell" }, r.sellCity),
+      el("span", { class: "tag" }, r.sellMode === "instant" ? "instantané" : "ordre de vente"),
+    );
+    const row = el(
+      "tr",
+      { class: "row", tabindex: "0", "aria-expanded": String(state.open.has(r.id)) },
+      el("td", {}, el("div", { class: "item-name" }, r.name ?? r.itemId), el("div", { class: "item-meta" }, `T${r.tier} · ${categoryLabel(r.category)}`)),
+      el("td", {}, path),
+      el("td", { class: "num" }, fmt(r.check.anchoredProfit)),
+      el("td", { class: "num" }, fmt(r.check.realisticQty)),
+      el("td", { class: "num accent" }, fmt(r.check.realisticProfit)),
+      el("td", {}, el("span", { class: `badge ${r.check.confidence}` }, el("b", {}, r.check.confidence), `${Math.round(r.worstAgeHours)} h`)),
+    );
+    const toggle = () => {
+      if (state.open.has(r.id)) state.open.delete(r.id);
+      else state.open.add(r.id);
+      render();
+    };
+    row.addEventListener("click", toggle);
+    row.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+    });
+    body.append(row);
+    if (state.open.has(r.id)) body.append(detailRow(r));
+  }
+  for (const th of document.querySelectorAll("th[data-sort]")) {
+    if (th.dataset.sort === state.sort.key) th.setAttribute("aria-sort", state.sort.dir < 0 ? "descending" : "ascending");
+    else th.removeAttribute("aria-sort");
+  }
+}
+
+function debounce(fn, ms) {
+  let timer;
+  return () => {
+    clearTimeout(timer);
+    timer = setTimeout(fn, ms);
+  };
+}
+
+function setup(snapshot) {
+  state.snapshot = snapshot;
+  state.scope = selectScope(snapshot.items);
+  state.prices = decodePrices(snapshot.prices);
+  state.history = new HistoryBook(decodeHistory(snapshot.history), snapshot.generatedAt);
+
+  const when = new Date(snapshot.generatedAt);
+  const minutes = Math.max(0, Math.round((Date.now() - snapshot.generatedAt) / 60000));
+  const age = minutes < 90 ? `il y a ${minutes} min` : `il y a ${Math.round(minutes / 60)} h`;
+  $("snapshot").textContent = `Serveur Europe · prix du ${when.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} (${age}) · profit après taxes, retour de ressources et volume réellement vendu`;
+
+  fillSelect($("p-quality"), Object.keys(QUALITY_BONUS_PRESETS).map((p) => [p, PRESET_LABELS[p] ?? p]));
+  $("p-quality").value = "mid";
+  fillSelect($("f-scenario"), SCENARIOS.map((s) => [s.name, SCENARIO_LABELS[s.name] ?? s.name]));
+  const items = snapshot.items;
+  const categories = [...new Set(items.map((i) => i.craftingCategory))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "fr"));
+  fillSelect($("f-category"), categories.map((c) => [c, categoryLabel(c)]));
+  fillSelect($("f-tier"), [...new Set(items.map((i) => i.tier))].sort().map((t) => [String(t), `T${t}`]));
+  fillSelect($("f-sell"), [...new Set(snapshot.prices.map((p) => p[1]))].sort().map((c) => [c, c]));
+
+  const slowRecompute = debounce(recompute, 250);
+  for (const id of ["p-premium", "p-quality", "p-age"]) $(id).addEventListener("change", recompute);
+  for (const id of ["p-station", "p-daily", "p-transport", "p-trip"]) $(id).addEventListener("input", slowRecompute);
+  for (const id of ["f-search", "f-category", "f-tier", "f-scenario", "f-sell"]) $(id).addEventListener("input", render);
+  for (const th of document.querySelectorAll("th[data-sort]")) {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort;
+      state.sort = state.sort.key === key ? { key, dir: -state.sort.dir } : { key, dir: key === "name" ? 1 : -1 };
+      render();
+    });
+  }
+  recompute();
+}
+
+try {
+  const response = await fetch("data/snapshot.json");
+  if (!response.ok) throw new Error(String(response.status));
+  setup(await response.json());
+} catch (error) {
+  console.error(error);
+  $("snapshot").textContent = "Les données ne sont pas disponibles pour le moment.";
+}
