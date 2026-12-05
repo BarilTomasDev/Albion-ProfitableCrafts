@@ -65,3 +65,9 @@ Item enchanté : suffixe `@1` à `@4` (ex. `T4_MAIN_SWORD@1`).
 - `history` renvoie par série (lieu, item, qualité) une liste de `item_count`, `avg_price`, `timestamp` ; défaut 30 jours ✅.
 - Exemple mesuré : 57 séries pour 3 items × 3 lieux × 3 qualités = 10,8 Ko gzip.
 - La spec indique « basé sur les ordres de vente uniquement ». La sémantique exacte de `item_count` (ventes observées ou annonces) n'est pas documentée ❌ : à valider avant d'en faire un seuil de liquidité.
+
+## Autres sites et flux temps réel (2026-12-06)
+
+- Un site tiers de calcul de raffinage affiche « Prices: Albion Online Data Project (live) » : même source de prix que nous ✅. Son navigateur n'appelle aucune API de prix ; changer de région déclenche un rendu côté serveur de la page, donc les prix viennent de son propre serveur (comment il les récupère : non visible ❌). Il indique l'âge des prix par item (20 h pour un item européen le soir) et un niveau de confiance (HIGH / AVG) : mêmes limites de fraîcheur que nous, même idée que le score A/B/C ([[quality]]).
+- La page « Developer Information » du projet liste des serveurs NATS publics par région, avec des sujets dédupliqués (prix de l'or, ordres du marché, historiques) 🟡. Un flux continu demande un processus qui tourne en permanence, ce qui ne tient pas sur Pages ; une tâche Actions qui écoute quelques minutes toutes les 30 minutes serait possible mais non testée. Des sources non officielles signalent aussi que le chiffrement des données du jeu depuis 2024 empêche la capture des ordres de marché par certains clients ❌ : à confirmer avant tout travail. Pour l'instant, on reste sur l'API REST ([[architecture]]).
+
