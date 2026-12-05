@@ -15,7 +15,11 @@ Dossier `site/`, sans framework : `index.html`, `styles.css`, `app.js` (modules 
 
 ## Déploiement
 
-Workflow `update-site.yml` : toutes les 30 minutes (minutes 7 et 37), à la demande, et à chaque push qui touche le site ou le code. Étapes : installation, compilation du moteur, récupération des données, publication sur Pages par artefact. Si la récupération échoue (limite de débit, API indisponible), le job s'arrête et le site garde ses dernières données. À faire côté dépôt, une fois : Réglages, Pages, source « GitHub Actions ». Le premier run depuis un runner GitHub sera la vraie validation de l'IP partagée ([[risks]] R4). Cron désactivé après 60 jours sans activité du dépôt ([[architecture]]).
+Workflow `update-site.yml` : toutes les 30 minutes (minutes 7 et 37), à la demande, et à chaque push qui touche le site ou le code. Étapes : installation, compilation du moteur, récupération des données, publication sur Pages par artefact. Si la récupération échoue (limite de débit, API indisponible), le job s'arrête et le site garde ses dernières données. **En ligne depuis le 2026-12-06** : <https://bariltomasdev.github.io/Albion-ProfitableCrafts/>. Source Pages réglée sur « GitHub Actions ». Premier run complet réussi : la récupération des prix depuis un runner GitHub prend 9 s, sans limitation de débit, ce qui lève une grande partie du risque sur l'IP partagée ([[risks]] R4) ; à surveiller sur plusieurs jours. Page servie compressée : le fichier de données pèse 264 Ko. Cron désactivé après 60 jours sans activité du dépôt ([[architecture]]).
+
+## Incident de mise en ligne (à ne pas reproduire)
+
+Le dépôt local avait été créé en SHA-256 et le dépôt distant aussi : GitHub l'accepte à la création mais les Actions ne savent pas en faire le checkout (« couldn't find remote ref » suivi d'un hash de 64 caractères). Il a fallu recréer le dépôt en SHA-1 (option par défaut à la création) et convertir l'historique local. Garder SHA-1.
 
 ## Ce qui manque
 
