@@ -135,6 +135,8 @@ export interface Route {
   buyMode: "cheapest" | "single";
   /** Cities where materials are bought. */
   buyCities: string[];
+  /** Cities where an ingredient is crafted before the final craft, apart from the crafting city itself. */
+  madeCities: string[];
   craftCity: string;
   /** Market where the product ends up; "Black Market" is an instant sale. */
   sellCity: string;
@@ -454,6 +456,7 @@ export function computeRoutes(
             category: item.craftingCategory,
             buyMode: plan.mode,
             buyCities,
+            madeCities: [...new Set(madeAt)].filter((city) => city !== craftCity).sort(),
             craftCity,
             sellCity: quote.city,
             sellMode: quote.instant ? "instant" : "order",

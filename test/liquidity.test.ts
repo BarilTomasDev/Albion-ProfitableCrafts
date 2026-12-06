@@ -29,6 +29,7 @@ function route(overrides: Partial<Route> = {}): Route {
     category: "sword",
     buyMode: "cheapest",
     buyCities: ["Lymhurst"],
+    madeCities: [],
     craftCity: "Lymhurst",
     sellCity: "Martlock",
     sellMode: "order",

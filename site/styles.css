@@ -184,6 +184,7 @@ td { padding: 11px 8px; border-top: 1px solid var(--line); vertical-align: top; 
 .path { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .path .arrow { color: #5b5f6d; }
 .path .craft { font-weight: 600; }
+.path .made { color: var(--warn); font-size: 13px; }
 .path .buy, .path .sell { color: var(--soft); }
 .tag { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); font-size: 12px; }
 .pos { color: var(--good); }

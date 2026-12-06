@@ -551,3 +551,27 @@ test("buying in a single city can still craft an ingredient from wood bought in 
   assert.deepEqual(route.buyCities, ["Lymhurst"]);
   assert.ok(route.materials.some((m) => m.via));
 });
+
+test("a route lists the cities where ingredients are crafted before the final craft", () => {
+  const target = chainItems[0] as CraftItem;
+  const book = chainBook();
+  const table = refiningTable(chainItems);
+  const cities: CityBonuses = {
+    ...chainBonuses,
+    Lymhurst: { cluster: "1000", crafting: 0.18, refining: 0.18, categories: {} },
+  };
+  const routes = computeRoutes(
+    [{ item: target, recipe: target.recipes[0] as CraftItem["recipes"][number] }],
+    book,
+    cities,
+    { ...chainParams(1), craftCities: ["Fort Sterling", "Lymhurst"] },
+    table,
+  );
+  const inLymhurst = routes.find((r) => r.craftCity === "Lymhurst");
+  const inFortSterling = routes.find((r) => r.craftCity === "Fort Sterling");
+  assert.ok(inLymhurst && inFortSterling);
+  assert.deepEqual(inLymhurst.madeCities, ["Fort Sterling"]);
+  assert.ok(inLymhurst.stops.includes("Fort Sterling"));
+  // Crafting the final item where the ingredient is made adds no separate stop.
+  assert.deepEqual(inFortSterling.madeCities, []);
+});

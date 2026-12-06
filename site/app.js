@@ -235,13 +235,14 @@ const csvCell = (value) => {
 
 /** Semicolon-separated file, which French spreadsheet software opens directly. */
 function exportCsv() {
-  const header = ["Item", "Tier", "Catégorie", "Achat", "Craft", "Vente", "Mode de vente", "Profit par craft", "Marge (%)", "Crafts par jour", "Profit par jour", "Confiance", "Âge des prix (h)"];
+  const header = ["Item", "Tier", "Catégorie", "Achat", "Fabrication des ingrédients", "Craft", "Vente", "Mode de vente", "Profit par craft", "Marge (%)", "Crafts par jour", "Profit par jour", "Confiance", "Âge des prix (h)"];
   const lines = state.rows.map((r) =>
     [
       r.name ?? r.itemId,
       r.tier,
       categoryLabel(r.category),
       r.buyCities.join(" + "),
+      r.madeCities.join(" + "),
       r.craftCity,
       r.sellCity,
       r.sellMode === "instant" ? "instantané" : "ordre de vente",
@@ -367,6 +368,9 @@ function render() {
       "div",
       { class: "path" },
       el("span", { class: "buy" }, r.buyCities.join(", ")),
+      ...(r.madeCities.length > 0
+        ? [el("span", { class: "arrow", "aria-hidden": "true" }, "→"), el("span", { class: "made", title: "Ingrédients fabriqués dans cette ville avant le craft final" }, `fabrique à ${r.madeCities.join(", ")}`)]
+        : []),
       el("span", { class: "arrow", "aria-hidden": "true" }, "→"),
       el("span", { class: "craft" }, r.craftCity),
       el("span", { class: "arrow", "aria-hidden": "true" }, "→"),
