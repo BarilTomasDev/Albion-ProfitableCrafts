@@ -10,6 +10,10 @@ Dossier `site/`, sans framework : `index.html`, `styles.css`, `app.js` (modules 
 - **Moteur** : `npm run build:engine` compile `src/calc` et les types nécessaires vers `site/engine/` (`tsconfig.site.json`, extensions réécrites en `.js`). Non versionné. Le navigateur exécute exactement le code testé : prix, calcul des routes, vérification de volume.
 - **Paramètres modifiables dans la page** : Premium, bonus de qualité, âge maximal des prix, frais de station, bonus de production du jour, coût de transport par déplacement, crafts par voyage. Chaque changement relance le calcul sur les 72 000 combinaisons en 80 à 150 ms (mesuré).
 - **Filtres** : recherche, catégorie, tier, déplacements, ville de vente. Une ligne par item (son meilleur itinéraire après filtres), tri par colonne, détail au clic (matériaux, prix par qualité, retour de ressources, frais, transport, volume).
+- **Noms des matériaux** : `data/item-names.json` (1 633 ingrédients, produit par `npm run names` à partir de `formatted/items.txt`, lancé aussi par `npm run recipes`) ; le snapshot n'embarque que ceux du périmètre.
+- **Vue partageable** : paramètres, filtres et tri sont conservés dans l'adresse (`#premium=0&quality=max&cat=tools…`) ; seules les valeurs qui diffèrent du défaut y figurent.
+- **Bandeau de retard** : s'affiche si les prix ont plus de 2 h (cycle de mise à jour en panne ou en retard).
+- **Téléphone** : sous 700 px le tableau devient une liste de cartes (vérifié à 375 px, sans défilement horizontal de la page).
 - Essai local : `npm run build:site`, puis `npm run site` (<http://localhost:4173>).
 - Les résultats de la page coïncident avec ceux du rapport en ligne de commande (mêmes profits sur les premières lignes ; sans Premium le profit baisse ; 5 000 de frais de station retirent exactement 5 000 par craft).
 
@@ -23,7 +27,7 @@ Le dépôt local avait été créé en SHA-256 et le dépôt distant aussi : Git
 
 ## Ce qui manque
 
-- Nom des matériaux (les identifiants s'affichent tels quels), icônes, version mobile à vérifier.
+- Icônes des items.
 - Frais de station : un montant unique par craft, pas un montant par ville.
 - Serveurs West et East en dernier ([[roadmap]]).
 - Maquette dans l'outil de design du propriétaire : un écran de tableau, à valider ([[conventions]]).
