@@ -1,7 +1,7 @@
 import { hasArtefact, isReturnable, isTradableRecipe } from "../recipes/helpers.ts";
 import type { CityBonuses } from "../recipes/bonuses.ts";
 import type { CraftItem, Recipe } from "../recipes/types.ts";
-import { netInstantSale, netSellOrder, productionBonus, returnRate } from "./formulas.ts";
+import { netInstantSale, netSellOrder, productionBonus, returnRate, stationFee } from "./formulas.ts";
 import type { PriceBook } from "./price-book.ts";
 import { qualityDistribution } from "./quality.ts";
 
@@ -9,8 +9,12 @@ export interface Params {
   premium: boolean;
   /** Daily production bonus event, as a fraction (0.1 = +10 points). Not available in public data. */
   dailyBonus: number;
-  /** Station usage fee per craft, in silver. The real fee depends on the station and is not in public data. */
+  /** Flat station cost added to every craft, in silver. */
   stationFeePerCraft: number;
+  /** Station fee in silver per 100 nutrition, as shown at the station. Owners set it, so it is not in public data. */
+  stationFeePer100Nutrition: number;
+  /** Fee per 100 nutrition for a given crafting city, overriding the general one. */
+  stationFeeByCity: Readonly<Record<string, number>>;
   /** Crafting quality bonus in points (100 points = one extra quality roll). */
   qualityBonus: number;
   /**
@@ -54,6 +58,8 @@ export const defaultParams: Params = {
   premium: true,
   dailyBonus: 0,
   stationFeePerCraft: 0,
+  stationFeePer100Nutrition: 0,
+  stationFeeByCity: {},
   qualityBonus: 0,
   sourcing: "cheapest",
   transportCostPerLeg: 0,
@@ -301,18 +307,22 @@ export function computeRoutes(scope: readonly ScopedRecipe[], book: PriceBook, b
 
       for (const [craftCity, rate] of rates) {
         const materialsCost = materials.reduce((sum, m) => sum + m.count * m.unitPrice * (m.returnable ? 1 - rate : 1), 0);
+        const feeRate = params.stationFeeByCity[craftCity] ?? params.stationFeePer100Nutrition;
+        const feeKnown = recipe.value !== undefined;
+        const stationCost = params.stationFeePerCraft + (feeKnown ? stationFee(recipe.value as number, feeRate) : 0);
 
         for (const quote of quotes) {
           const stops = [...new Set([...buyCities, craftCity, physicalCity(quote.city)])];
           const legs = stops.length - 1;
           const transportCost = (legs * params.transportCostPerLeg) / Math.max(1, params.craftsPerTrip);
-          const spent = materialsCost + params.stationFeePerCraft + recipe.silver + transportCost;
+          const spent = materialsCost + stationCost + recipe.silver + transportCost;
           const profit = quote.expectedNet - spent;
           const worstAgeHours = Math.max(materialsAge, quote.ageHours);
 
           const flags: string[] = [];
           if (medianPrice !== null && (quote.expectedGross > medianPrice * 3 || quote.expectedGross < medianPrice / 3)) flags.push("price-outlier");
           if (quote.pricedShare < 0.999) flags.push("partly-unpriced");
+          if (feeRate > 0 && !feeKnown) flags.push("station-fee-unknown");
 
           routes.push({
             id: `${item.id}|${recipeIndex}|${plan.mode}:${buyCities.join("+")}|${craftCity}|${quote.city}`,
@@ -332,7 +342,7 @@ export function computeRoutes(scope: readonly ScopedRecipe[], book: PriceBook, b
             sellPrice: quote.expectedGross,
             netRevenue: quote.expectedNet,
             materialsCost,
-            stationFee: params.stationFeePerCraft,
+            stationFee: stationCost,
             transportCost,
             profit,
             margin: spent > 0 ? profit / spent : 0,

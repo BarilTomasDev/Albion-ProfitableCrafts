@@ -29,7 +29,8 @@ Retour à [[index]]. Estimations de durée : [[estimates]]. Décisions de périm
 - **Qualité obtenue au craft : fait (2026-12-05)**, voir [[formulas]] §5bis et [[quality]] ; 52 tests.
 - **Chaîne de villes : fait (2026-12-05)** : combinaisons achat × craft × vente, modes d'approvisionnement, jambes figées, coût de transport paramétrable, comparaison de scénarios ([[formulas]] §5ter, mesure dans [[quality]]) ; 58 tests.
 - **Black Market : fait (2026-12-06)** : vente instantanée sur le meilleur ordre d'achat, taxe seule sans frais de mise en vente ([[formulas]] §5), arrêt compté à Caerleon ; 61 tests. Sur l'Europe, les routes fiables passent de 1 378 à 1 760 combinaisons (bonus 0) et plusieurs sacs et armures de plaques y gagnent leur meilleure place. Réserve ❌ : la signification de `item_count` au Black Market et la quantité réellement disponible sur les ordres d'achat ne sont pas confirmées.
-- À faire dans cette version : enchantements ; frais de station par ville ; poids et sécurité du transport.
+- **Frais de station par ville : fait (2026-12-06)** : formule par nutrition, tarif général et par ville, valeurs d'item tirées des dumps ([[formulas]] §3) ; 69 tests. Formule et hypothèse sur la valeur des équipements à calibrer en jeu ❌.
+- À faire dans cette version : enchantements ; poids et sécurité du transport.
 - Enchantements `@1` à `@4` (recettes `_LEVEL`).
 
 ## V3 — Artefacts et recettes multiples

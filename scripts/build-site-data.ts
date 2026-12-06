@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { AlbionApiClient } from "../src/api/client.ts";
 import { SELL_CITIES, scopeIds, selectScope } from "../src/calc/routes.ts";
 import type { CityBonuses } from "../src/recipes/bonuses.ts";
-import type { CraftItem, RecipesFile } from "../src/recipes/types.ts";
+import type { CraftItem, Recipe, RecipesFile } from "../src/recipes/types.ts";
 import { encodeHistory, encodePrices, type Snapshot } from "../src/site/snapshot.ts";
 
 /**
@@ -21,15 +21,30 @@ const bonuses = JSON.parse(await readFile(resolve("data/city-bonuses.json"), "ut
 
 const names = JSON.parse(await readFile(resolve("data/item-names.json"), "utf8")) as Record<string, string>;
 
+const values = JSON.parse(await readFile(resolve("data/item-values.json"), "utf8")) as Record<string, number>;
+
 const scope = selectScope(recipes.items);
 const ids = scopeIds(scope);
 
 // Keep each item with its in-scope recipes only.
 const items = new Map<string, CraftItem>();
+
+/** Item value of what a craft consumes, or undefined when an ingredient has no known value. */
+function recipeValue(recipe: Recipe): number | undefined {
+  let sum = 0;
+  for (const input of recipe.inputs) {
+    const v = values[input.id];
+    if (v === undefined) return undefined;
+    sum += input.count * v;
+  }
+  return sum;
+}
 for (const { item, recipe } of scope) {
+  const value = recipeValue(recipe);
+  const scoped = value === undefined ? recipe : { ...recipe, value };
   const known = items.get(item.id);
-  if (known) known.recipes.push(recipe);
-  else items.set(item.id, { ...item, recipes: [recipe] });
+  if (known) known.recipes.push(scoped);
+  else items.set(item.id, { ...item, recipes: [scoped] });
 }
 
 const scopeNames: Record<string, string> = {};

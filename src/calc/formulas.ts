@@ -15,6 +15,16 @@ export const netSellOrder = (price: number, premium: boolean): number =>
 /** Silver received for one item sold straight into a buy order (Black Market): sales tax only, no listing fee. */
 export const netInstantSale = (price: number, premium: boolean): number => price * (1 - salesTax(premium));
 
+/** Nutrition used by a craft per point of item value (patch notes relayed by community guides, not reconfirmed). */
+export const NUTRITION_PER_VALUE = 0.1125;
+
+/**
+ * Station fee of one craft: the stations charge silver per 100 nutrition consumed, and the
+ * nutrition follows from the item value of what is crafted.
+ */
+export const stationFee = (itemValue: number, silverPer100Nutrition: number): number =>
+  (itemValue * NUTRITION_PER_VALUE * silverPer100Nutrition) / 100;
+
 /**
  * Local production bonus of a city for a crafting category.
  * Base city bonus plus the category bonus when the city specialises in it.

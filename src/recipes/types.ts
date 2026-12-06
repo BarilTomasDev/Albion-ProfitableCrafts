@@ -9,6 +9,8 @@ export interface RecipeInput {
 }
 
 export interface Recipe {
+  /** Item value of what the craft consumes, when every ingredient has one. Drives the station fee. */
+  value?: number;
   silver: number;
   /** Craft time in hours, as stored in the dumps. */
   time: number;

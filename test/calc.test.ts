@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PriceRow } from "../src/api/types.ts";
-import { netInstantSale, netSellOrder, productionBonus, returnRate } from "../src/calc/formulas.ts";
+import { netInstantSale, netSellOrder, productionBonus, returnRate, stationFee } from "../src/calc/formulas.ts";
 import { PriceBook } from "../src/calc/price-book.ts";
 import { bestPerKey, compareScenarios } from "../src/calc/ranking.ts";
 import { computeRoutes, confidenceFor, defaultParams, scopeIds, selectScope, type Params } from "../src/calc/routes.ts";
@@ -312,4 +312,40 @@ test("a stale or missing buy order removes the Black Market route", () => {
   );
   const routes = computeRoutes(selectScope([sword]), book, bonuses, { ...params, buyCities: ["Lymhurst"], sellCities: ["Black Market"] });
   assert.equal(routes.length, 0);
+});
+
+const feeBook = () =>
+  new PriceBook([row("T4_METALBAR", "Lymhurst", 100), row("T4_LEATHER", "Lymhurst", 50), row("T4_MAIN_SWORD", "Martlock", 3000)], NOW, 24);
+const valued = (value?: number): CraftItem => ({ ...sword, recipes: [{ ...sword.recipes[0]!, ...(value === undefined ? {} : { value }) }] });
+
+test("station fee follows the nutrition the item value uses", () => {
+  close(stationFee(384, 100), 43.2);
+  close(stationFee(384, 0), 0);
+});
+
+test("the station fee is charged per craft from the item value and the fee rate", () => {
+  const base = computeRoutes(selectScope([valued(384)]), feeBook(), bonuses, params)[0]!;
+  const withFee = computeRoutes(selectScope([valued(384)]), feeBook(), bonuses, { ...params, stationFeePer100Nutrition: 100 })[0]!;
+  close(withFee.stationFee, 43.2);
+  close(base.profit - withFee.profit, 43.2);
+});
+
+test("a fee set for the crafting city overrides the general one", () => {
+  const routes = computeRoutes(selectScope([valued(384)]), feeBook(), bonuses, {
+    ...params,
+    stationFeePer100Nutrition: 100,
+    stationFeeByCity: { Lymhurst: 200 },
+  });
+  close(routes[0]!.stationFee, 86.4);
+});
+
+test("a recipe without an item value is flagged instead of charged", () => {
+  const route = computeRoutes(selectScope([valued()]), feeBook(), bonuses, { ...params, stationFeePer100Nutrition: 100 })[0]!;
+  close(route.stationFee, 0);
+  assert.ok(route.flags.includes("station-fee-unknown"));
+});
+
+test("the flat fee and the nutrition fee add up", () => {
+  const route = computeRoutes(selectScope([valued(384)]), feeBook(), bonuses, { ...params, stationFeePerCraft: 10, stationFeePer100Nutrition: 100 })[0]!;
+  close(route.stationFee, 53.2);
 });

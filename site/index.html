@@ -33,7 +33,10 @@
             <option value="24" selected>24 h</option>
           </select>
         </label>
-        <label>Frais de station par craft
+        <label>Frais de station (silver par 100 nutrition)
+          <input id="p-fee" type="number" min="0" step="10" value="0" inputmode="numeric">
+        </label>
+        <label>Frais fixes par craft
           <input id="p-station" type="number" min="0" step="10" value="0" inputmode="numeric">
         </label>
         <label>Bonus de production du jour (%)
@@ -46,6 +49,11 @@
           <input id="p-trip" type="number" min="1" step="1" value="50" inputmode="numeric">
         </label>
       </div>
+      <details class="cities">
+        <summary>Frais de station par ville de craft</summary>
+        <p class="muted">Chaque station fixe son tarif. Laisse vide pour reprendre le tarif général.</p>
+        <div class="fields" id="fee-cities"></div>
+      </details>
     </section>
 
     <section class="panel" aria-label="Filtres">

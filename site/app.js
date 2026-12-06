@@ -3,7 +3,7 @@ import { PriceBook } from "./engine/calc/price-book.js";
 import { QUALITY_BONUS_PRESETS } from "./engine/calc/quality.js";
 import { SCENARIOS, bestPerKey } from "./engine/calc/ranking.js";
 import { AlbionApiClient } from "./engine/api/client.js";
-import { SELL_CITIES, computeRoutes, defaultParams, selectScope } from "./engine/calc/routes.js";
+import { MARKET_CITIES, SELL_CITIES, computeRoutes, defaultParams, selectScope } from "./engine/calc/routes.js";
 import { decodeHistory, decodePrices } from "./engine/site/snapshot.js";
 
 const CATEGORY_LABELS = {
@@ -74,6 +74,7 @@ const FIELDS = {
   quality: "p-quality",
   age: "p-age",
   station: "p-station",
+  fee: "p-fee",
   daily: "p-daily",
   transport: "p-transport",
   trip: "p-trip",
@@ -134,6 +135,19 @@ const number = (id, fallback = 0) => {
   return Number.isFinite(value) && value >= 0 ? value : fallback;
 };
 
+const feeId = (city) => `fee-${city.replaceAll(" ", "-")}`;
+
+/** Fees typed for single crafting cities; an empty field keeps the general fee. */
+function cityFees() {
+  const fees = {};
+  for (const city of MARKET_CITIES) {
+    const text = $(feeId(city)).value.trim();
+    const value = Number(text);
+    if (text !== "" && Number.isFinite(value) && value >= 0) fees[city] = value;
+  }
+  return fees;
+}
+
 /** Runs the engine on the snapshot with the parameters of the page. */
 function recompute() {
   const started = performance.now();
@@ -142,6 +156,8 @@ function recompute() {
     premium: $("p-premium").checked,
     qualityBonus: QUALITY_BONUS_PRESETS[$("p-quality").value],
     stationFeePerCraft: number("p-station"),
+    stationFeePer100Nutrition: number("p-fee"),
+    stationFeeByCity: cityFees(),
     dailyBonus: number("p-daily") / 100,
     transportCostPerLeg: number("p-transport"),
     craftsPerTrip: Math.max(1, number("p-trip", 50)),
@@ -240,6 +256,7 @@ function detailRow(r) {
   add("Retour de ressources", `${(r.returnRate * 100).toFixed(1)} %`);
   add("Coût des matériaux", fmt(r.materialsCost));
   add("Frais de station", fmt(r.stationFee));
+  if (r.flags.includes("station-fee-unknown")) add("Frais de station", "valeur d'item inconnue, non comptés");
   add("Transport par craft", fmt(r.transportCost));
   add("Déplacements", String(r.legs));
   add("Vendu par jour (toutes qualités)", fmt(r.check.totalVolumePerDay));
@@ -381,6 +398,11 @@ function setup(snapshot) {
   fillSelect($("f-tier"), [...new Set(items.map((i) => i.tier))].sort().map((t) => [String(t), `T${t}`]));
   fillSelect($("f-sell"), [...new Set(snapshot.prices.map((p) => p[1]))].sort().map((c) => [c, c]));
 
+  for (const city of MARKET_CITIES) {
+    const id = feeId(city);
+    $("fee-cities").append(el("label", {}, city, el("input", { id, type: "number", min: "0", step: "10", inputmode: "numeric", placeholder: "général" })));
+    FIELDS[`fee.${city}`] = id;
+  }
   for (const id of Object.values(FIELDS)) defaults[id] = readField(id);
   restoreView();
 
@@ -388,7 +410,7 @@ function setup(snapshot) {
 
   const slowRecompute = debounce(recompute, 250);
   for (const id of ["p-premium", "p-quality", "p-age"]) $(id).addEventListener("change", recompute);
-  for (const id of ["p-station", "p-daily", "p-transport", "p-trip"]) $(id).addEventListener("input", slowRecompute);
+  for (const id of ["p-fee", "p-station", "p-daily", "p-transport", "p-trip", ...MARKET_CITIES.map(feeId)]) $(id).addEventListener("input", slowRecompute);
   for (const id of ["f-search", "f-category", "f-tier", "f-scenario", "f-sell"]) $(id).addEventListener("input", render);
   $("export").addEventListener("click", exportCsv);
   $("refresh").addEventListener("click", refreshPrices);
@@ -403,7 +425,7 @@ function setup(snapshot) {
 }
 
 try {
-  const response = await fetch("data/snapshot.json");
+  const response = await fetch("data/snapshot.json", { cache: "no-cache" });
   if (!response.ok) throw new Error(String(response.status));
   setup(await response.json());
 } catch (error) {
