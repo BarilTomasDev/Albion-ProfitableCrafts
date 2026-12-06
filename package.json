@@ -10,14 +10,15 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
-    "recipes": "node scripts/extract-recipes.ts",
+    "recipes": "node scripts/extract-recipes.ts && node scripts/extract-names.ts",
     "probe": "node scripts/probe-api.ts",
     "bonuses": "node scripts/extract-bonuses.ts",
     "report": "node scripts/report.ts",
     "site": "node scripts/serve.ts",
     "build:engine": "tsc -p tsconfig.site.json",
     "build:data": "node scripts/build-site-data.ts",
-    "build:site": "npm run build:engine && npm run build:data"
+    "build:site": "npm run build:engine && npm run build:data",
+    "names": "node scripts/extract-names.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

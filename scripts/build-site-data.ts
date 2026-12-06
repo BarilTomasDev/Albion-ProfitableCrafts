@@ -19,6 +19,8 @@ const maxAgeHours = Number(arg("max-age", "24"));
 const recipes = JSON.parse(await readFile(resolve("data/recipes.json"), "utf8")) as RecipesFile;
 const bonuses = JSON.parse(await readFile(resolve("data/city-bonuses.json"), "utf8")) as CityBonuses;
 
+const names = JSON.parse(await readFile(resolve("data/item-names.json"), "utf8")) as Record<string, string>;
+
 const scope = selectScope(recipes.items);
 const ids = scopeIds(scope);
 
@@ -28,6 +30,14 @@ for (const { item, recipe } of scope) {
   const known = items.get(item.id);
   if (known) known.recipes.push(recipe);
   else items.set(item.id, { ...item, recipes: [recipe] });
+}
+
+const scopeNames: Record<string, string> = {};
+for (const { recipe } of scope) {
+  for (const input of recipe.inputs) {
+    const name = names[input.id];
+    if (name) scopeNames[input.id] = name;
+  }
 }
 
 const client = new AlbionApiClient({ server: "europe" });
@@ -48,6 +58,7 @@ const snapshot: Snapshot = {
   maxAgeHours,
   items: [...items.values()],
   bonuses,
+  names: scopeNames,
   prices: encodePrices(fresh),
   history: encodeHistory(series),
 };

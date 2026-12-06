@@ -18,6 +18,8 @@ export interface Snapshot {
   /** Items in scope, each with only the recipes in scope. */
   items: CraftItem[];
   bonuses: CityBonuses;
+  /** Display names of the ingredients in scope. */
+  names: Record<string, string>;
   prices: PriceTuple[];
   history: HistoryTuple[];
 }

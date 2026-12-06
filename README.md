@@ -20,6 +20,7 @@ npm run probe -- --requests 100
 
 - `npm run recipes` génère `data/recipes.json` à partir des dumps du jeu.
 - `npm run probe` vérifie le client d'API en conditions réelles, en respectant les limites du service.
+- `npm run names` génère `data/item-names.json` (noms des ingrédients).
 - `npm run build:site` compile le moteur pour le navigateur et récupère les prix ; `npm run site` sert la page sur <http://localhost:4173>.
 
 ## Documentation
