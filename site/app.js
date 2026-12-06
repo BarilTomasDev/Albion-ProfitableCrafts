@@ -73,6 +73,40 @@ function fillSelect(select, options) {
   for (const [value, label] of options) select.append(el("option", { value }, label));
 }
 
+const TIERS = [4, 5, 6, 7, 8];
+const CONFIDENCES = ["A", "B", "C"];
+const REFINING_CATEGORIES = new Set(["wood", "ore", "hide", "fiber", "rock"]);
+/** The Black Market sits in Caerleon: avoiding the city avoids both. */
+const CAERLEON_MARKETS = ["Caerleon", "Black Market"];
+
+const chipId = (group, name) => `${group}-${String(name).replaceAll(" ", "-")}`;
+
+/** Toggle buttons for a list of values, all on by default and kept in the address like the other fields. */
+function addChips(container, group, names, labelOf = (name) => name) {
+  for (const name of names) {
+    const id = chipId(group, name);
+    const input = el("input", { id, type: "checkbox" });
+    input.checked = true;
+    container.append(el("label", { class: "chip" }, input, el("span", {}, labelOf(name))));
+    FIELDS[`${group}.${name}`] = id;
+  }
+}
+
+const checkedNames = (group, names) => names.filter((name) => $(chipId(group, name)).checked);
+
+/** With Caerleon avoided its chips are off and locked; `clear` also resets their value. */
+function syncAvoid(clear) {
+  const on = $("p-nocaerleon").checked;
+  for (const [group, names] of [["b", MARKET_CITIES], ["c", MARKET_CITIES], ["s", SELL_CITIES]]) {
+    for (const name of names) {
+      if (!CAERLEON_MARKETS.includes(name)) continue;
+      const input = $(chipId(group, name));
+      if (clear) input.checked = !on;
+      input.disabled = on;
+    }
+  }
+}
+
 /** Page fields kept in the address, so a view can be shared or restored. */
 const FIELDS = {
   premium: "p-premium",
@@ -84,11 +118,16 @@ const FIELDS = {
   transport: "p-transport",
   trip: "p-trip",
   depth: "p-depth",
+  nocaerleon: "p-nocaerleon",
   q: "f-search",
   cat: "f-category",
-  tier: "f-tier",
+  type: "f-type",
+  mode: "f-mode",
+  minprofit: "f-minprofit",
+  minmargin: "f-minmargin",
+  mincrafts: "f-mincrafts",
+  all: "f-all",
   move: "f-scenario",
-  sell: "f-sell",
 };
 const defaults = {};
 
@@ -171,6 +210,9 @@ function recompute() {
     craftsPerTrip: Math.max(1, number("p-trip", 50)),
     sourcing: "both",
     maxDepth: Number($("p-depth").value),
+    buyCities: checkedNames("b", MARKET_CITIES),
+    craftCities: checkedNames("c", MARKET_CITIES),
+    sellCities: checkedNames("s", SELL_CITIES),
   };
   const book = new PriceBook(state.prices, state.now, Number($("p-age").value));
   const routes = computeRoutes(state.scope, book, state.snapshot.bonuses, params, state.refining);
@@ -221,11 +263,19 @@ function exportCsv() {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+/** Cap on the table when every route of every item is listed. */
+const MAX_ALL_ROWS = 400;
+
 function currentRows() {
   const search = $("f-search").value.trim().toLowerCase();
   const category = $("f-category").value;
-  const tier = $("f-tier").value;
-  const sell = $("f-sell").value;
+  const tiers = new Set(TIERS.filter((t) => $(chipId("t", t)).checked));
+  const confidences = new Set(CONFIDENCES.filter((c) => $(chipId("k", c)).checked));
+  const type = $("f-type").value;
+  const mode = $("f-mode").value;
+  const minProfit = number("f-minprofit");
+  const minMargin = number("f-minmargin");
+  const minCrafts = number("f-mincrafts");
   const scenario = SCENARIOS.find((s) => s.name === $("f-scenario").value) ?? SCENARIOS[0];
 
   const matches = state.reliable.filter(
@@ -233,11 +283,17 @@ function currentRows() {
       scenario.match(r) &&
       (!search || (r.name ?? r.itemId).toLowerCase().includes(search)) &&
       (!category || (r.category ?? NO_CATEGORY) === category) &&
-      (!tier || r.tier === Number(tier)) &&
-      (!sell || r.sellCity === sell),
+      tiers.has(r.tier) &&
+      confidences.has(r.check.confidence) &&
+      (!type || (type === "refine") === REFINING_CATEGORIES.has(r.category)) &&
+      (!mode || r.sellMode === mode) &&
+      r.check.anchoredProfit >= minProfit &&
+      marginOf(r) * 100 >= minMargin &&
+      r.check.realisticQty >= minCrafts,
   );
-  // One line per item: its best remaining route.
-  const rows = [...bestPerKey(matches, (r) => r.itemId, (r) => r.check.realisticProfit).values()];
+  // One line per item (its best remaining route), unless every route is asked for.
+  const all = $("f-all").checked;
+  const rows = all ? [...matches] : [...bestPerKey(matches, (r) => r.itemId, (r) => r.check.realisticProfit).values()];
   const value = {
     name: (r) => r.name ?? "",
     profit: (r) => r.check.anchoredProfit,
@@ -248,7 +304,7 @@ function currentRows() {
   }[state.sort.key];
   const { dir } = state.sort;
   rows.sort((a, b) => (state.sort.key === "name" ? dir * value(a).localeCompare(value(b), "fr") : dir * (value(a) - value(b))));
-  return rows;
+  return all ? rows.slice(0, MAX_ALL_ROWS) : rows;
 }
 
 /** One ingredient line; an ingredient that is crafted lists its own inputs below it. */
@@ -298,7 +354,11 @@ function render() {
   state.rows = rows;
   const body = $("rows");
   body.replaceChildren();
-  $("count").textContent = `${rows.length} items`;
+  $("count").textContent = $("f-all").checked ? `${rows.length} routes` : `${rows.length} items`;
+  $("s-items").textContent = String(rows.length);
+  $("s-craft").textContent = rows.length ? fmt(Math.max(...rows.map((r) => r.check.anchoredProfit))) : "–";
+  $("s-day").textContent = rows.length ? fmt(Math.max(...rows.map((r) => r.check.realisticProfit))) : "–";
+  $("f-sort").value = state.sort.key;
   if (rows.length === 0) {
     body.append(el("tr", {}, el("td", { colspan: "7", class: "empty" }, "Aucune route ne correspond à ces filtres.")));
   }
@@ -316,9 +376,9 @@ function render() {
     const row = el(
       "tr",
       { class: "row", tabindex: "0", "aria-expanded": String(state.open.has(r.id)) },
-      el("td", {}, el("div", { class: "item-name" }, r.name ?? r.itemId), el("div", { class: "item-meta" }, `T${r.tier} · ${categoryLabel(r.category)}`)),
+      el("td", {}, el("div", { class: "item-name" }, r.name ?? r.itemId), el("div", { class: "item-meta" }, el("span", { class: `tier tier-${r.tier}` }, `T${r.tier}`), categoryLabel(r.category))),
       el("td", { class: "path-cell" }, path),
-      el("td", { class: "num", "data-label": "Profit par craft" }, fmt(r.check.anchoredProfit)),
+      el("td", { class: "num pos", "data-label": "Profit par craft" }, fmt(r.check.anchoredProfit)),
       el("td", { class: "num", "data-label": "Marge" }, `${(marginOf(r) * 100).toFixed(1)} %`),
       el("td", { class: "num", "data-label": "Crafts par jour" }, fmt(r.check.realisticQty)),
       el("td", { class: "num accent", "data-label": "Profit par jour" }, fmt(r.check.realisticProfit)),
@@ -382,6 +442,11 @@ async function refreshPrices() {
 
 function showStaleness() {
   const stale = $("stale");
+  const pill = $("age-pill");
+  const minutes = Math.max(0, Math.round((Date.now() - (state.refreshed?.at ?? state.snapshot.generatedAt)) / 60000));
+  pill.textContent = state.refreshed ? `Prix actualisés il y a ${minutes} min` : minutes < 90 ? `Prix d'il y a ${minutes} min` : `Prix d'il y a ${Math.round(minutes / 60)} h`;
+  pill.className = `pill ${minutes <= 120 ? "fresh" : "old"}`;
+  pill.hidden = false;
   const hours = (Date.now() - state.snapshot.generatedAt) / 3_600_000;
   const time = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   if (state.refreshed) {
@@ -421,8 +486,11 @@ function setup(snapshot) {
   const items = state.scope.map((s) => s.item);
   const categories = [...new Set(items.map((i) => i.craftingCategory))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "fr"));
   fillSelect($("f-category"), categories.map((c) => [c ?? NO_CATEGORY, categoryLabel(c)]));
-  fillSelect($("f-tier"), [...new Set(items.map((i) => i.tier))].sort().map((t) => [String(t), `T${t}`]));
-  fillSelect($("f-sell"), [...new Set(snapshot.prices.map((p) => p[1]))].sort().map((c) => [c, c]));
+  addChips($("c-buy"), "b", MARKET_CITIES);
+  addChips($("c-craft"), "c", MARKET_CITIES);
+  addChips($("c-sell"), "s", SELL_CITIES);
+  addChips($("f-tiers"), "t", TIERS, (t) => `T${t}`);
+  addChips($("f-conf"), "k", CONFIDENCES, (c) => ({ A: "A · 2 h", B: "B · 6 h", C: "C · plus" })[c]);
 
   for (const city of MARKET_CITIES) {
     const id = feeId(city);
@@ -431,13 +499,46 @@ function setup(snapshot) {
   }
   for (const id of Object.values(FIELDS)) defaults[id] = readField(id);
   restoreView();
+  if ($("p-nocaerleon").checked) syncAvoid(true);
 
   showStaleness();
 
   const slowRecompute = debounce(recompute, 250);
   for (const id of ["p-premium", "p-quality", "p-age", "p-depth"]) $(id).addEventListener("change", recompute);
+  for (const [group, names] of [["b", MARKET_CITIES], ["c", MARKET_CITIES], ["s", SELL_CITIES]]) {
+    for (const name of names) $(chipId(group, name)).addEventListener("change", recompute);
+  }
+  $("p-nocaerleon").addEventListener("change", () => {
+    syncAvoid(true);
+    recompute();
+  });
   for (const id of ["p-fee", "p-station", "p-daily", "p-transport", "p-trip", ...MARKET_CITIES.map(feeId)]) $(id).addEventListener("input", slowRecompute);
-  for (const id of ["f-search", "f-category", "f-tier", "f-scenario", "f-sell"]) $(id).addEventListener("input", render);
+  const filterIds = ["f-search", "f-category", "f-scenario", "f-type", "f-mode", "f-minprofit", "f-minmargin", "f-mincrafts", "f-all"];
+  for (const id of filterIds) $(id).addEventListener("input", render);
+  for (const t of TIERS) $(chipId("t", t)).addEventListener("change", render);
+  for (const c of CONFIDENCES) $(chipId("k", c)).addEventListener("change", render);
+  $("f-sort").addEventListener("change", () => {
+    const key = $("f-sort").value;
+    state.sort = { key, dir: key === "name" ? 1 : -1 };
+    render();
+  });
+  $("reset").addEventListener("click", () => {
+    for (const [id, value] of Object.entries(defaults)) {
+      if ($(id).type === "checkbox") $(id).checked = value === "1";
+      else $(id).value = value;
+    }
+    state.sort = { key: "dailyProfit", dir: -1 };
+    state.open.clear();
+    syncAvoid(true);
+    recompute();
+  });
+  const setMenu = (open) => {
+    document.body.classList.toggle("menu-open", open);
+    $("menu").setAttribute("aria-expanded", String(open));
+    $("backdrop").hidden = !open;
+  };
+  $("menu").addEventListener("click", () => setMenu(!document.body.classList.contains("menu-open")));
+  $("backdrop").addEventListener("click", () => setMenu(false));
   $("export").addEventListener("click", exportCsv);
   $("refresh").addEventListener("click", refreshPrices);
   for (const th of document.querySelectorAll("th[data-sort]")) {

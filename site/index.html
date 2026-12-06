@@ -7,25 +7,62 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <main class="page">
-    <header class="top">
-      <div>
-        <h1>Routes de craft et de raffinage rentables</h1>
-        <p id="snapshot" class="muted">Chargement des données…</p>
-      </div>
-      <p id="status" class="muted" aria-live="polite"></p>
-    </header>
+  <header class="topbar">
+    <button id="menu" class="icon-button" type="button" aria-controls="side" aria-expanded="false">Réglages</button>
+    <div class="brand">
+      <span class="logo" aria-hidden="true">A</span>
+      <h1>ALBION <span>Routes</span></h1>
+    </div>
+    <div class="top-stats">
+      <span id="age-pill" class="pill" hidden></span>
+      <span id="status" class="muted" aria-live="polite"></span>
+    </div>
+  </header>
 
-    <p id="stale" class="banner" role="status" hidden></p>
+  <p id="stale" class="banner" role="status" hidden></p>
 
-    <section class="panel" aria-label="Paramètres de calcul">
-      <h2>Paramètres de calcul</h2>
-      <div class="fields">
+  <div class="shell">
+    <aside id="side" class="side" aria-label="Réglages et filtres">
+      <input id="f-search" class="search" type="search" placeholder="Rechercher un item…" autocomplete="off" aria-label="Rechercher un item">
+
+      <details class="group" open>
+        <summary>Parcours</summary>
+        <label class="check"><input id="p-nocaerleon" type="checkbox"> Éviter Caerleon (zone à risque, Black Market compris)</label>
+        <div class="field">
+          <span class="label">Acheter à</span>
+          <div id="c-buy" class="chips"></div>
+        </div>
+        <div class="field">
+          <span class="label">Crafter à</span>
+          <div id="c-craft" class="chips"></div>
+        </div>
+        <div class="field">
+          <span class="label">Vendre à</span>
+          <div id="c-sell" class="chips"></div>
+        </div>
+        <label class="field">
+          <span class="label">Déplacements</span>
+          <select id="f-scenario"></select>
+        </label>
+        <label class="field">
+          <span class="label">Mode de vente</span>
+          <select id="f-mode">
+            <option value="">Ordre de vente ou instantané</option>
+            <option value="order">Ordre de vente seulement</option>
+            <option value="instant">Vente instantanée seulement</option>
+          </select>
+        </label>
+      </details>
+
+      <details class="group" open>
+        <summary>Compte et prix</summary>
         <label class="check"><input id="p-premium" type="checkbox" checked> Compte Premium</label>
-        <label>Bonus de qualité
+        <label class="field">
+          <span class="label">Bonus de qualité</span>
           <select id="p-quality"></select>
         </label>
-        <label>Âge maximal des prix
+        <label class="field">
+          <span class="label">Âge maximal des prix</span>
           <select id="p-age">
             <option value="2">2 h</option>
             <option value="6">6 h</option>
@@ -33,22 +70,8 @@
             <option value="24" selected>24 h</option>
           </select>
         </label>
-        <label>Frais de station (silver par 100 nutrition)
-          <input id="p-fee" type="number" min="0" step="10" value="0" inputmode="numeric">
-        </label>
-        <label>Frais fixes par craft
-          <input id="p-station" type="number" min="0" step="10" value="0" inputmode="numeric">
-        </label>
-        <label>Bonus de production du jour (%)
-          <input id="p-daily" type="number" min="0" max="100" step="1" value="0" inputmode="numeric">
-        </label>
-        <label>Transport par déplacement
-          <input id="p-transport" type="number" min="0" step="100" value="0" inputmode="numeric">
-        </label>
-        <label>Crafts par voyage
-          <input id="p-trip" type="number" min="1" step="1" value="50" inputmode="numeric">
-        </label>
-        <label>Ingrédients à fabriquer
+        <label class="field">
+          <span class="label">Ingrédients à fabriquer</span>
           <select id="p-depth">
             <option value="0">Tout acheter</option>
             <option value="1">1 niveau</option>
@@ -58,68 +81,133 @@
             <option value="5" selected>5 niveaux</option>
           </select>
         </label>
-      </div>
-      <details class="cities">
-        <summary>Frais de station par ville de craft</summary>
-        <p class="muted">Chaque station fixe son tarif. Laisse vide pour reprendre le tarif général.</p>
-        <div class="fields" id="fee-cities"></div>
       </details>
-    </section>
 
-    <section class="panel" aria-label="Filtres">
-      <h2>Filtres</h2>
-      <div class="fields">
-        <label>Recherche
-          <input id="f-search" type="search" placeholder="Nom de l'item" autocomplete="off">
+      <details class="group">
+        <summary>Frais et transport</summary>
+        <label class="field">
+          <span class="label">Station : silver par 100 nutrition</span>
+          <input id="p-fee" type="number" min="0" step="10" value="0" inputmode="numeric">
         </label>
-        <label>Catégorie
+        <label class="field">
+          <span class="label">Frais fixes par craft</span>
+          <input id="p-station" type="number" min="0" step="10" value="0" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span class="label">Bonus de production du jour (%)</span>
+          <input id="p-daily" type="number" min="0" max="100" step="1" value="0" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span class="label">Transport par déplacement</span>
+          <input id="p-transport" type="number" min="0" step="100" value="0" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span class="label">Crafts par voyage</span>
+          <input id="p-trip" type="number" min="1" step="1" value="50" inputmode="numeric">
+        </label>
+        <details class="sub">
+          <summary>Tarif de station par ville</summary>
+          <p class="muted">Chaque station fixe son tarif. Laisse vide pour reprendre le tarif général.</p>
+          <div id="fee-cities" class="fee-grid"></div>
+        </details>
+      </details>
+
+      <details class="group" open>
+        <summary>Filtres</summary>
+        <label class="field">
+          <span class="label">Catégorie</span>
           <select id="f-category"><option value="">Toutes</option></select>
         </label>
-        <label>Tier
-          <select id="f-tier"><option value="">T4 à T8</option></select>
+        <label class="field">
+          <span class="label">Type</span>
+          <select id="f-type">
+            <option value="">Crafts et raffinage</option>
+            <option value="craft">Crafts d'équipement</option>
+            <option value="refine">Raffinage</option>
+          </select>
         </label>
-        <label>Déplacements
-          <select id="f-scenario"></select>
+        <div class="field">
+          <span class="label">Tier</span>
+          <div id="f-tiers" class="chips"></div>
+        </div>
+        <div class="field">
+          <span class="label">Confiance des prix</span>
+          <div id="f-conf" class="chips"></div>
+        </div>
+        <div class="pair">
+          <label class="field">
+            <span class="label">Profit min par craft</span>
+            <input id="f-minprofit" type="number" min="0" step="50" value="0" inputmode="numeric">
+          </label>
+          <label class="field">
+            <span class="label">Marge min (%)</span>
+            <input id="f-minmargin" type="number" min="0" step="5" value="0" inputmode="numeric">
+          </label>
+        </div>
+        <label class="field">
+          <span class="label">Crafts par jour au minimum</span>
+          <input id="f-mincrafts" type="number" min="0" step="10" value="0" inputmode="numeric">
         </label>
-        <label>Vente
-          <select id="f-sell"><option value="">Toutes les villes</option></select>
-        </label>
+        <label class="check"><input id="f-all" type="checkbox"> Toutes les routes d'un item, pas seulement la meilleure</label>
+      </details>
+
+      <button id="reset" class="ghost" type="button">Réinitialiser les réglages</button>
+      <p id="snapshot" class="muted fineprint">Chargement des données…</p>
+    </aside>
+
+    <main class="main">
+      <section class="stats" aria-label="Résumé">
+        <div class="stat"><span class="stat-label">Items affichés</span><strong id="s-items">–</strong></div>
+        <div class="stat"><span class="stat-label">Meilleur profit par craft</span><strong id="s-craft">–</strong></div>
+        <div class="stat"><span class="stat-label">Meilleur profit par jour</span><strong id="s-day" class="accent">–</strong></div>
+      </section>
+
+      <div class="bar">
+        <p id="count" class="muted" aria-live="polite"></p>
+        <div class="actions">
+          <label class="sort">
+            <span class="label">Trier par</span>
+            <select id="f-sort">
+              <option value="dailyProfit">Profit par jour</option>
+              <option value="profit">Profit par craft</option>
+              <option value="margin">Marge</option>
+              <option value="quantity">Crafts par jour</option>
+              <option value="ageHours">Âge des prix</option>
+              <option value="name">Nom</option>
+            </select>
+          </label>
+          <button id="refresh" class="ghost" type="button">Actualiser les prix affichés</button>
+          <button id="export" class="ghost" type="button">Exporter en CSV</button>
+        </div>
       </div>
-    </section>
 
-    <div class="bar">
-      <p id="count" class="muted" aria-live="polite"></p>
-      <div class="actions">
-        <button id="refresh" type="button">Actualiser les prix affichés</button>
-        <button id="export" type="button">Exporter en CSV</button>
-      </div>
-    </div>
+      <section class="table-wrap" aria-label="Résultats">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="name" scope="col">Item</th>
+              <th scope="col">Itinéraire (achat, craft, vente)</th>
+              <th data-sort="profit" scope="col" class="num">Profit par craft</th>
+              <th data-sort="margin" scope="col" class="num">Marge</th>
+              <th data-sort="quantity" scope="col" class="num">Crafts par jour</th>
+              <th data-sort="dailyProfit" scope="col" class="num accent">Profit par jour</th>
+              <th data-sort="ageHours" scope="col">Confiance</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
 
-    <section class="table-wrap" aria-label="Résultats">
-      <table>
-        <thead>
-          <tr>
-            <th data-sort="name" scope="col">Item</th>
-            <th scope="col">Itinéraire (achat, craft, vente)</th>
-            <th data-sort="profit" scope="col" class="num">Profit par craft</th>
-            <th data-sort="margin" scope="col" class="num">Marge</th>
-            <th data-sort="quantity" scope="col" class="num">Crafts par jour</th>
-            <th data-sort="dailyProfit" scope="col" class="num accent">Profit par jour</th>
-            <th data-sort="ageHours" scope="col">Confiance</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-    </section>
-
-    <footer class="muted">
-      Le profit par jour plafonne les crafts au volume réellement vendu sur les 7 derniers jours et s'appuie sur le prix moyen de la semaine.
-      Il ne tient pas compte de la profondeur du carnet d'ordres. Frais de station et transport sont ceux que tu renseignes (0 par défaut).
-      Confiance : A = prix de 2 h au plus, B = 6 h au plus, C = plus anciens.
-      Fabriquer les ingrédients : un ingrédient raffiné (planche, barre, cuir, tissu, pierre) est fabriqué plutôt qu'acheté quand c'est moins cher, jusqu'au nombre de niveaux choisi ; chaque niveau a son retour de ressources et ses frais.
-      Raffinage (planches, barres, cuir, tissu, pierre) : la ville de bonus donne 36,7 % de retour sans Focus ; le Focus n'est pas pris en compte.
-    </footer>
-  </main>
+      <footer class="muted">
+        Le profit par jour plafonne les crafts au volume réellement vendu sur les 7 derniers jours et s'appuie sur le prix moyen de la semaine.
+        Il ne tient pas compte de la profondeur du carnet d'ordres. Frais de station et transport sont ceux que tu renseignes (0 par défaut).
+        Confiance : A = prix de 2 h au plus, B = 6 h au plus, C = plus anciens.
+        Fabriquer les ingrédients : un ingrédient raffiné (planche, barre, cuir, tissu, pierre) est fabriqué plutôt qu'acheté quand c'est moins cher, jusqu'au nombre de niveaux choisi ; chaque niveau a son retour de ressources et ses frais.
+        Raffinage (planches, barres, cuir, tissu, pierre) : la ville de bonus donne 36,7 % de retour sans Focus ; le Focus n'est pas pris en compte.
+      </footer>
+    </main>
+  </div>
+  <div id="backdrop" class="backdrop" hidden></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>
