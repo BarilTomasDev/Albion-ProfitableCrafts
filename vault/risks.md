@@ -23,3 +23,8 @@ Retour à [[index]]. Verdict : [[verdict]].
 ## Points bloquants
 
 Aucun point bloquant pour démarrer. Les points à lever avant les versions concernées : frais de station (R2, avant V2), Focus (R3, avant V4), sémantique de `item_count` (R11, avant V2).
+
+## R16 — Cron GitHub irrégulier (mesuré 2026-12-06)
+
+Une exécution planifiée en 12 h au lieu de 24. Impact : prix périmés sur le site. Parades en place : bandeau au-delà de 2 h et actualisation à la demande depuis le navigateur ([[front]]). Parade possible : déclencheur externe, qui demande un jeton GitHub (à décider par le propriétaire). Voir [[architecture]].
+

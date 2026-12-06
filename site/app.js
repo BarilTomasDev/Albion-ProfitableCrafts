@@ -2,7 +2,8 @@ import { HistoryBook, isReliable, verifyRoutes } from "./engine/calc/liquidity.j
 import { PriceBook } from "./engine/calc/price-book.js";
 import { QUALITY_BONUS_PRESETS } from "./engine/calc/quality.js";
 import { SCENARIOS, bestPerKey } from "./engine/calc/ranking.js";
-import { computeRoutes, defaultParams, selectScope } from "./engine/calc/routes.js";
+import { AlbionApiClient } from "./engine/api/client.js";
+import { SELL_CITIES, computeRoutes, defaultParams, selectScope } from "./engine/calc/routes.js";
 import { decodeHistory, decodePrices } from "./engine/site/snapshot.js";
 
 const CATEGORY_LABELS = {
@@ -118,6 +119,9 @@ const state = {
   prices: [],
   history: null,
   /** Verified, reliable routes for the current calculation parameters. */
+  /** Moment the prices are valued at: the snapshot, then the last refresh. */
+  now: 0,
+  refreshed: null,
   reliable: [],
   /** Rows currently shown, in order. */
   rows: [],
@@ -143,7 +147,7 @@ function recompute() {
     craftsPerTrip: Math.max(1, number("p-trip", 50)),
     sourcing: "both",
   };
-  const book = new PriceBook(state.prices, state.snapshot.generatedAt, Number($("p-age").value));
+  const book = new PriceBook(state.prices, state.now, Number($("p-age").value));
   const routes = computeRoutes(state.scope, book, state.snapshot.bonuses, params);
   const verified = verifyRoutes(routes.filter((r) => r.profit > 0), state.history);
   state.reliable = verified.filter(isReliable);
@@ -300,6 +304,54 @@ function render() {
   }
 }
 
+/** How many of the top lines get fresh prices from the public API. */
+const REFRESH_LINES = 40;
+
+/**
+ * Asks the price API directly, from the browser, for the items and ingredients of the lines
+ * on screen, and replaces their prices. The server answers with open cross-origin headers.
+ */
+async function refreshPrices() {
+  const button = $("refresh");
+  const lines = state.rows.slice(0, REFRESH_LINES);
+  if (lines.length === 0) return;
+  const ids = new Set();
+  for (const r of lines) {
+    ids.add(r.itemId);
+    for (const m of r.materials) ids.add(m.id);
+  }
+  button.disabled = true;
+  $("status").textContent = `Actualisation de ${ids.size} items…`;
+  try {
+    const client = new AlbionApiClient({ server: "europe", maxConsecutiveThrottles: 1 });
+    const fresh = await client.getPrices([...ids].sort(), { locations: [...SELL_CITIES], qualities: [1, 2, 3, 4, 5] });
+    const wanted = new Set(ids);
+    state.prices = state.prices.filter((p) => !wanted.has(p.itemId)).concat(fresh);
+    state.now = Date.now();
+    state.refreshed = { at: state.now, items: ids.size };
+    showStaleness();
+    recompute();
+  } catch (error) {
+    console.error(error);
+    $("status").textContent = "L'API de prix n'a pas répondu ou limite le débit : réessaie dans quelques minutes.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function showStaleness() {
+  const stale = $("stale");
+  const hours = (Date.now() - state.snapshot.generatedAt) / 3_600_000;
+  const time = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  if (state.refreshed) {
+    stale.textContent = `Prix actualisés à ${time(state.refreshed.at)} pour ${state.refreshed.items} items (matériaux compris) ; les autres items datent de ${Math.round(hours)} h.`;
+    stale.hidden = false;
+  } else if (hours > 2) {
+    stale.textContent = `Ces prix datent de ${Math.round(hours)} h : la mise à jour automatique a peut-être du retard. Utilise « Actualiser les prix affichés » pour interroger l'API directement.`;
+    stale.hidden = false;
+  }
+}
+
 function debounce(fn, ms) {
   let timer;
   return () => {
@@ -310,6 +362,7 @@ function debounce(fn, ms) {
 
 function setup(snapshot) {
   state.snapshot = snapshot;
+  state.now = snapshot.generatedAt;
   state.scope = selectScope(snapshot.items);
   state.prices = decodePrices(snapshot.prices);
   state.history = new HistoryBook(decodeHistory(snapshot.history), snapshot.generatedAt);
@@ -331,18 +384,14 @@ function setup(snapshot) {
   for (const id of Object.values(FIELDS)) defaults[id] = readField(id);
   restoreView();
 
-  const hours = (Date.now() - snapshot.generatedAt) / 3_600_000;
-  const stale = $("stale");
-  if (hours > 2) {
-    stale.textContent = `Ces prix datent de ${Math.round(hours)} h : la mise à jour automatique a peut-être du retard. Les profits affichés peuvent ne plus être valables.`;
-    stale.hidden = false;
-  }
+  showStaleness();
 
   const slowRecompute = debounce(recompute, 250);
   for (const id of ["p-premium", "p-quality", "p-age"]) $(id).addEventListener("change", recompute);
   for (const id of ["p-station", "p-daily", "p-transport", "p-trip"]) $(id).addEventListener("input", slowRecompute);
   for (const id of ["f-search", "f-category", "f-tier", "f-scenario", "f-sell"]) $(id).addEventListener("input", render);
   $("export").addEventListener("click", exportCsv);
+  $("refresh").addEventListener("click", refreshPrices);
   for (const th of document.querySelectorAll("th[data-sort]")) {
     th.addEventListener("click", () => {
       const key = th.dataset.sort;

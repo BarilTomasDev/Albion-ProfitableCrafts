@@ -103,7 +103,8 @@ export class AlbionApiClient {
 
   constructor(options: ClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? SERVER_HOSTS[options.server ?? "europe"]).replace(/\/+$/, "");
-    this.fetchImpl = options.fetch ?? fetch;
+    // Browsers refuse to call a detached fetch, so wrap it.
+    this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
     this.clock = options.clock ?? systemClock;
     this.limiter = options.limiter ?? defaultRateLimiter(this.clock);
     this.maxRetries = options.maxRetries ?? 4;

@@ -15,6 +15,7 @@ Dossier `site/`, sans framework : `index.html`, `styles.css`, `app.js` (modules 
 - **Bandeau de retard** : s'affiche si les prix ont plus de 2 h (cycle de mise à jour en panne ou en retard).
 - **Marge** : colonne et tri. Marge = profit par craft sur le prix prudent, divisé par ce que coûte un craft (matériaux après retour, frais, transport).
 - **Export CSV** : bouton au-dessus du tableau, exporte les lignes affichées dans l'ordre courant ; séparateur point-virgule et marque d'ordre des octets, pour une ouverture directe dans un tableur français.
+- **Actualiser les prix affichés** : bouton qui interroge l'API de prix directement depuis le navigateur pour les 40 premières lignes (items et matériaux, 1 à 2 requêtes), remplace leurs prix puis relance le calcul. Utile quand le cycle planifié a du retard. Constat mesuré : après actualisation, les prix de ces items restent parfois vieux de 24 h, car la source n'a reçu aucun envoi récent des joueurs ; la fraîcheur est limitée par la source, pas seulement par notre cycle.
 - **Téléphone** : sous 700 px le tableau devient une liste de cartes (vérifié à 375 px, sans défilement horizontal de la page).
 - Essai local : `npm run build:site`, puis `npm run site` (<http://localhost:4173>).
 - Les résultats de la page coïncident avec ceux du rapport en ligne de commande (mêmes profits sur les premières lignes ; sans Premium le profit baisse ; 5 000 de frais de station retirent exactement 5 000 par craft).

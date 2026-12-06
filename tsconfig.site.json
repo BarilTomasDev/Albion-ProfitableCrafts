@@ -16,6 +16,6 @@
     "src/recipes/types.ts",
     "src/recipes/helpers.ts",
     "src/recipes/bonuses.ts",
-    "src/api/types.ts"
+    "src/api/*.ts"
   ]
 }

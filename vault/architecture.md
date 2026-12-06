@@ -36,6 +36,10 @@ Retour à [[index]]. Voir aussi [[api]], [[data]], [[decisions]].
 - Workflows planifiés désactivés après 60 jours sans activité dans un dépôt public ✅ : prévoir un commit de maintenance mensuel automatique de `update-recipes` ou un petit commit « keepalive » (voir [[risks]]).
 - Minutes gratuites des runners standard en dépôt public ✅ ([[estimates]]).
 
+### Mesure sur le dépôt réel (2026-12-06)
+
+Entre 23 h 55 UTC le 5 décembre et 12 h 26 UTC le 6, une seule exécution planifiée a eu lieu (07 h 20) au lieu d'environ 24 attendues, alors que toutes les exécutions déclenchées par un push ont réussi. Le cron de GitHub est donc « au mieux » et, sur un dépôt neuf et peu actif, très irrégulier ✅ (mesure). Conséquence : le site ne peut pas compter sur un cycle de 30 minutes ; d'où l'actualisation à la demande depuis le navigateur ([[front]]). Pistes si le besoin persiste : déclencheur externe (demande un jeton, décision du propriétaire), plus d'activité dans le dépôt.
+
 ## Point d'attention : IP des runners
 
 Les limites sont **par IP**. Les runners hébergés partagent des plages d'IP ; si d'autres projets frappent la même API depuis la même IP, des 429 apparaissent. Parade : gestion du 429 (attente jusqu'à `RateLimit-Reset`), reprise du cycle au point d'arrêt, données du cycle précédent conservées en cas d'échec. Voir [[risks]].
