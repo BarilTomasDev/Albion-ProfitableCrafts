@@ -4,7 +4,7 @@ import type { PriceRow } from "../src/api/types.ts";
 import { netInstantSale, netSellOrder, productionBonus, returnRate, stationFee } from "../src/calc/formulas.ts";
 import { PriceBook } from "../src/calc/price-book.ts";
 import { bestPerKey, compareScenarios } from "../src/calc/ranking.ts";
-import { computeRoutes, confidenceFor, defaultParams, scopeIds, selectScope, type Params } from "../src/calc/routes.ts";
+import { computeRoutes, confidenceFor, defaultParams, refiningTable, scopeIds, selectScope, type Params } from "../src/calc/routes.ts";
 import { extractCityBonuses } from "../src/recipes/bonuses.ts";
 import type { CityBonuses } from "../src/recipes/bonuses.ts";
 import type { CraftItem } from "../src/recipes/types.ts";
@@ -411,4 +411,143 @@ test("a planks route returns 36.7 percent in Fort Sterling and pays the measured
   close(inFortSterling.netRevenue, 333 * 0.935, 1e-9);
   assert.ok(inFortSterling.profit > inLymhurst.profit);
   assert.equal(inFortSterling.qualityMix.length, 1);
+});
+
+const refine = (id: string, tier: number, inputs: { id: string; count: number }[]): CraftItem => ({
+  id,
+  base: id,
+  tier,
+  enchant: 0,
+  maxQuality: 1,
+  craftingCategory: "wood",
+  shopCategory: "refinedresources",
+  shopSubCategory: "planks",
+  name: id,
+  recipes: [{ value: 16, silver: 0, time: 0.04, focus: 54, amount: 1, inputs }],
+});
+
+const chainItems = [
+  refine("T5_PLANKS", 5, [
+    { id: "T5_WOOD", count: 3 },
+    { id: "T4_PLANKS", count: 1 },
+  ]),
+  refine("T4_PLANKS", 4, [
+    { id: "T4_WOOD", count: 2 },
+    { id: "T3_PLANKS", count: 1 },
+  ]),
+  refine("T3_PLANKS", 3, [
+    { id: "T3_WOOD", count: 2 },
+    { id: "T2_PLANKS", count: 1 },
+  ]),
+  refine("T2_PLANKS", 2, [{ id: "T2_WOOD", count: 1 }]),
+];
+const chainBonuses: CityBonuses = { "Fort Sterling": { cluster: "4000", crafting: 0.18, refining: 0.18, categories: { wood: 0.4 } } };
+const chainBook = () =>
+  new PriceBook(
+    [
+      row("T5_WOOD", "Lymhurst", 100),
+      row("T4_PLANKS", "Lymhurst", 500),
+      row("T4_WOOD", "Lymhurst", 50),
+      row("T3_PLANKS", "Lymhurst", 400),
+      row("T3_WOOD", "Lymhurst", 20),
+      row("T2_PLANKS", "Lymhurst", 300),
+      row("T2_WOOD", "Lymhurst", 10),
+      row("T5_PLANKS", "Lymhurst", 1500),
+    ],
+    NOW,
+    24,
+  );
+const chainParams = (maxDepth: number): Params => ({
+  ...defaultParams,
+  craftCities: ["Fort Sterling"],
+  buyCities: ["Lymhurst"],
+  sellCities: ["Lymhurst"],
+  sourcing: "cheapest",
+  maxDepth,
+});
+const topRecipe = (depth: number) => {
+  const target = chainItems[0] as CraftItem;
+  return computeRoutes([{ item: target, recipe: target.recipes[0] as CraftItem["recipes"][number] }], chainBook(), chainBonuses, chainParams(depth), refiningTable(chainItems));
+};
+
+test("with no depth every ingredient is bought, however dear", () => {
+  const [route] = topRecipe(0);
+  assert.ok(route);
+  const rate = 1 - 1 / 1.58;
+  close(route.materialsCost, (3 * 100 + 500) * (1 - rate), 1e-9);
+  assert.ok(route.materials.every((m) => !m.via));
+});
+
+test("one level crafts the dear plank from wood and the plank below", () => {
+  const [route] = topRecipe(1);
+  assert.ok(route);
+  const rate = 1 - 1 / 1.58;
+  const plank = route.materials.find((m) => m.id === "T4_PLANKS");
+  assert.ok(plank?.via);
+  assert.equal(plank.city, "Fort Sterling");
+  // 2 wood at 50 plus the plank below at 400, with the return given back.
+  close(plank.unitPrice, (2 * 50 + 400) * (1 - rate), 1e-9);
+  close(route.materialsCost, (3 * 100 + plank.unitPrice) * (1 - rate), 1e-9);
+  assert.deepEqual(route.buyCities, ["Lymhurst"]);
+  assert.ok(route.stops.includes("Fort Sterling"));
+});
+
+test("deeper levels keep replacing a dear ingredient while crafting stays cheaper", () => {
+  const rate = 1 - 1 / 1.58;
+  const one = topRecipe(1)[0];
+  const two = topRecipe(2)[0];
+  const three = topRecipe(3)[0];
+  assert.ok(one && two && three);
+  const t3Direct = 400;
+  const t3Made = (2 * 20 + 300) * (1 - rate);
+  assert.ok(t3Made < t3Direct);
+  assert.ok(two.materialsCost < one.materialsCost);
+  const plank = two.materials.find((m) => m.id === "T4_PLANKS");
+  const below = plank?.via?.steps.find((m) => m.id === "T3_PLANKS");
+  assert.ok(below?.via);
+  close(below.unitPrice, t3Made, 1e-9);
+  // The third level makes the plank below from its own wood.
+  const deepest = three.materials.find((m) => m.id === "T4_PLANKS")?.via?.steps.find((m) => m.id === "T3_PLANKS")?.via?.steps.find((m) => m.id === "T2_PLANKS");
+  assert.ok(deepest?.via);
+  close(deepest.unitPrice, 10 * (1 - rate), 1e-9);
+});
+
+test("a resource is bought when crafting it costs more", () => {
+  const book = new PriceBook(
+    [row("T5_WOOD", "Lymhurst", 100), row("T4_PLANKS", "Lymhurst", 60), row("T4_WOOD", "Lymhurst", 50), row("T3_PLANKS", "Lymhurst", 400), row("T5_PLANKS", "Lymhurst", 1500)],
+    NOW,
+    24,
+  );
+  const target = chainItems[0] as CraftItem;
+  const [route] = computeRoutes([{ item: target, recipe: target.recipes[0] as CraftItem["recipes"][number] }], book, chainBonuses, chainParams(3), refiningTable(chainItems));
+  assert.ok(route);
+  assert.ok(route.materials.every((m) => !m.via));
+});
+
+test("a chain without a price for its leaf is not offered", () => {
+  const book = new PriceBook([row("T5_WOOD", "Lymhurst", 100), row("T5_PLANKS", "Lymhurst", 1500)], NOW, 24);
+  const target = chainItems[0] as CraftItem;
+  const routes = computeRoutes([{ item: target, recipe: target.recipes[0] as CraftItem["recipes"][number] }], book, chainBonuses, chainParams(3), refiningTable(chainItems));
+  assert.equal(routes.length, 0);
+});
+
+test("the refining table keeps every tier and merges recipes without artefacts", () => {
+  const table = refiningTable([...chainItems, sword]);
+  assert.deepEqual([...table.keys()].sort(), ["T2_PLANKS", "T3_PLANKS", "T4_PLANKS", "T5_PLANKS"]);
+});
+
+test("buying in a single city can still craft an ingredient from wood bought in that same city", () => {
+  const target = chainItems[0] as CraftItem;
+  const routes = computeRoutes(
+    [{ item: target, recipe: target.recipes[0] as CraftItem["recipes"][number] }],
+    chainBook(),
+    chainBonuses,
+    { ...chainParams(1), sourcing: "single" },
+    refiningTable(chainItems),
+  );
+  const [route] = routes;
+  assert.ok(route);
+  assert.equal(route.buyMode, "single");
+  assert.deepEqual(route.buyCities, ["Lymhurst"]);
+  assert.ok(route.materials.some((m) => m.via));
 });

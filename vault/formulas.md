@@ -108,3 +108,11 @@ Le moteur énumère toutes les combinaisons ville d'achat × ville de craft × v
 ## 6. Hors MVP
 
 Journaux (fame, remplissage), rendement par heure de craft, transport, taxes de territoire : voir [[roadmap]].
+
+## 3ter. Fabriquer un ingrédient plutôt que l'acheter
+
+- Paramètre `maxDepth` (0 à 5, 5 par défaut dans le site). Pour chaque ingrédient raffiné d'une recette, le moteur compare son prix d'achat le plus bas et son coût de fabrication, et garde le moins cher. Le coût de fabrication se calcule de la même façon sur les ingrédients de cette recette, jusqu'à `maxDepth` niveaux (planche T5 : 3 bois + 1 planche T4, elle-même 2 bois + 1 planche T3, etc.).
+- Chaque niveau a son retour de ressources (le retour d'un ingrédient réduit son coût, qu'il soit acheté ou fabriqué), ses frais de station et la ville de craft la moins chère parmi les villes de craft retenues.
+- Les villes de ces crafts et des achats de feuilles s'ajoutent aux arrêts de l'itinéraire. Avec le mode « une seule ville d'achat », tous les achats, y compris le bois des ingrédients fabriqués, se font dans cette ville.
+- Limites ❌ : pas de coût de temps ni de Focus par niveau ; les quantités à acheter grandissent avec la profondeur et le carnet d'ordres n'est pas modélisé ; un chemin qui multiplie les villes d'achat n'est pénalisé que par le coût de transport saisi (0 par défaut).
+- Seules les ressources raffinées non enchantées sont fabricables (table `refiningTable`) ; l'équipement utilisé comme ingrédient reste acheté.

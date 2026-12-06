@@ -25,7 +25,7 @@ Particularités :
 
 ## Ressources raffinées
 
-`extractCraftItems` lit aussi la section `simpleitem` : les entrées de sous-catégorie `refinedresources` (planches, barres de métal, cuir, tissu, pierre taillée), tiers 3 à 8, sans les variantes `_LEVEL` (enchantements, pas encore couverts). 30 items de base en plus ; qualité toujours Normale ; la recette alternative avec jeton de faction est marquée non échangeable. Leur `@craftingcategory` (`wood`, `ore`, `hide`, `fiber`, `rock`) relie la ressource au bonus de ville ([[formulas]] §3bis).
+`extractCraftItems` lit aussi la section `simpleitem` : les entrées de sous-catégorie `refinedresources` (planches, barres de métal, cuir, tissu, pierre taillée), tiers 2 à 8 (les recettes de raffinage partent du tier 2 et une chaîne de fabrication en a besoin), sans les variantes `_LEVEL` (enchantements, pas encore couverts). 30 items de base en plus ; qualité toujours Normale ; la recette alternative avec jeton de faction est marquée non échangeable. Leur `@craftingcategory` (`wood`, `ore`, `hide`, `fiber`, `rock`) relie la ressource au bonus de ville ([[formulas]] §3bis).
 
 ## Volumétrie (équipement T3–T8 de la catégorie arme, armure, casque, bottes, cape, main gauche, sac, tenue de récolte, outil)
 

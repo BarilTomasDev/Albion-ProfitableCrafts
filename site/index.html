@@ -48,6 +48,16 @@
         <label>Crafts par voyage
           <input id="p-trip" type="number" min="1" step="1" value="50" inputmode="numeric">
         </label>
+        <label>Ingrédients à fabriquer
+          <select id="p-depth">
+            <option value="0">Tout acheter</option>
+            <option value="1">1 niveau</option>
+            <option value="2">2 niveaux</option>
+            <option value="3">3 niveaux</option>
+            <option value="4">4 niveaux</option>
+            <option value="5" selected>5 niveaux</option>
+          </select>
+        </label>
       </div>
       <details class="cities">
         <summary>Frais de station par ville de craft</summary>
@@ -106,6 +116,7 @@
       Le profit par jour plafonne les crafts au volume réellement vendu sur les 7 derniers jours et s'appuie sur le prix moyen de la semaine.
       Il ne tient pas compte de la profondeur du carnet d'ordres. Frais de station et transport sont ceux que tu renseignes (0 par défaut).
       Confiance : A = prix de 2 h au plus, B = 6 h au plus, C = plus anciens.
+      Fabriquer les ingrédients : un ingrédient raffiné (planche, barre, cuir, tissu, pierre) est fabriqué plutôt qu'acheté quand c'est moins cher, jusqu'au nombre de niveaux choisi ; chaque niveau a son retour de ressources et ses frais.
       Raffinage (planches, barres, cuir, tissu, pierre) : la ville de bonus donne 36,7 % de retour sans Focus ; le Focus n'est pas pris en compte.
     </footer>
   </main>

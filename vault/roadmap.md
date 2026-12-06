@@ -31,6 +31,7 @@ Retour à [[index]]. Estimations de durée : [[estimates]]. Décisions de périm
 - **Black Market : fait (2026-12-06)** : vente instantanée sur le meilleur ordre d'achat, taxe seule sans frais de mise en vente ([[formulas]] §5), arrêt compté à Caerleon ; 61 tests. Sur l'Europe, les routes fiables passent de 1 378 à 1 760 combinaisons (bonus 0) et plusieurs sacs et armures de plaques y gagnent leur meilleure place. Réserve ❌ : la signification de `item_count` au Black Market et la quantité réellement disponible sur les ordres d'achat ne sont pas confirmées.
 - **Frais de station par ville : fait (2026-12-06)** : formule par nutrition, tarif général et par ville, valeurs d'item tirées des dumps ([[formulas]] §3) ; 69 tests. Formule et hypothèse sur la valeur des équipements à calibrer en jeu ❌.
 - **Raffinage : fait (2026-12-06)** : planches, barres, cuir, tissu et pierre taillée T4 à T8 sans enchantement, avec le bonus de raffinage de la ville ([[formulas]] §3bis) ; 73 tests. Calibré sur un lot réel de 1 261 planches.
+- **Fabriquer ou acheter les ingrédients : fait (2026-12-06)** : jusqu'à 5 niveaux de fabrication d'ingrédients raffinés, choix du moins cher à chaque niveau ([[formulas]] §3ter) ; 81 tests. Le calcul passe d'environ 100 ms à 600 ms sur l'ensemble des combinaisons.
 - À faire dans cette version : enchantements (équipement et ressources) ; poids et sécurité du transport ; Focus pour le raffinage.
 - Enchantements `@1` à `@4` (recettes `_LEVEL`).
 

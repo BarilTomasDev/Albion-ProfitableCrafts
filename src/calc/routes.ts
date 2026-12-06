@@ -32,6 +32,11 @@ export interface Params {
   craftCities: readonly string[];
   /** Cities where the product can be sold. */
   sellCities: readonly string[];
+  /**
+   * How many levels of intermediate resources may be crafted instead of bought (a plank made from
+   * wood and the plank below, itself made from wood and the plank below, ...). 0 buys every ingredient.
+   */
+  maxDepth: number;
 }
 
 export type Sourcing = "cheapest" | "single" | "both";
@@ -67,6 +72,7 @@ export const defaultParams: Params = {
   buyCities: MARKET_CITIES,
   craftCities: MARKET_CITIES,
   sellCities: SELL_CITIES,
+  maxDepth: 0,
 };
 
 /** Share of the output that must have a usable price for a route to exist. */
@@ -76,14 +82,33 @@ const AGE_SHARE = 0.05;
 
 export type Confidence = "A" | "B" | "C";
 
+/** How an ingredient is crafted rather than bought: where, with which return, and from what. */
+export interface MadeInput {
+  craftCity: string;
+  returnRate: number;
+  /** Station cost of one craft of the ingredient. */
+  stationFee: number;
+  /** False when the ingredient has no item value, so its station fee is not counted. */
+  feeKnown: boolean;
+  /** Inputs of one craft, each bought or made in turn. */
+  steps: MaterialLine[];
+}
+
 export interface MaterialLine {
   id: string;
   count: number;
+  /** City where it is bought, or where it is crafted when `via` is set. */
   city: string;
+  /** Silver per unit: the market price, or what one unit costs to craft. */
   unitPrice: number;
   returnable: boolean;
   ageHours: number;
+  via?: MadeInput;
 }
+
+const leafCities = (line: MaterialLine): string[] => (line.via ? line.via.steps.flatMap(leafCities) : [line.city]);
+const madeCities = (line: MaterialLine): string[] => (line.via ? [line.via.craftCity, ...line.via.steps.flatMap(madeCities)] : []);
+const hasUnknownFee = (line: MaterialLine): boolean => (line.via ? !line.via.feeKnown || line.via.steps.some(hasUnknownFee) : false);
 
 /** One quality of the crafted item and the price used for it. */
 export interface QualityLine {
@@ -222,37 +247,122 @@ function quoteCity(book: PriceBook, itemId: string, city: string, distribution: 
   return { city, instant, lines, pricedShare, expectedGross, expectedNet, ageHours };
 }
 
-interface BuyPlan {
-  mode: "cheapest" | "single";
-  lines: { input: Recipe["inputs"][number]; city: string; price: number; ageHours: number }[];
+/** Refined resources by id, with every recipe that can be priced, whatever their tier. */
+export function refiningTable(items: Iterable<CraftItem>): Map<string, CraftItem> {
+  const table = new Map<string, CraftItem>();
+  for (const item of items) {
+    if (!isRefining(item) || item.enchant !== 0) continue;
+    const recipes = item.recipes.filter((r) => !hasArtefact(r) && isTradableRecipe(r));
+    if (recipes.length === 0) continue;
+    const known = table.get(item.id);
+    if (!known) {
+      table.set(item.id, { ...item, recipes: [...recipes] });
+      continue;
+    }
+    for (const recipe of recipes) if (!known.recipes.includes(recipe)) known.recipes.push(recipe);
+  }
+  return table;
 }
 
-/** Purchase plans for one recipe, or null when an ingredient has no usable price. */
-function buyPlans(recipe: Recipe, book: PriceBook, params: Params): BuyPlan[] | null {
-  const perInput = recipe.inputs.map((input) => ({ input, quotes: book.sellsFor(input.id, params.buyCities) }));
-  if (perInput.some((p) => p.quotes.length === 0)) return null;
+/** Cheapest way to get one unit of a resource: bought where it is cheapest, or crafted when that costs less. */
+type UnitResolver = (id: string, depth: number) => MaterialLine | null;
 
+function unitResolver(refining: ReadonlyMap<string, CraftItem>, book: PriceBook, bonuses: CityBonuses, params: Params): UnitResolver {
+  const memo = new Map<string, MaterialLine | null>();
+
+  /** Cheapest craft of one resource, its inputs resolved with `depth` levels left. */
+  const cheapestCraft = (item: CraftItem, depth: number): MaterialLine | null => {
+    let best: MaterialLine | null = null;
+    for (const recipe of item.recipes) {
+      for (const craftCity of params.craftCities) {
+        const bonus = bonuses[craftCity];
+        if (!bonus) continue;
+        const rate = returnRate(productionBonus(bonus, item.craftingCategory, params.dailyBonus, true));
+        const steps: MaterialLine[] = [];
+        for (const input of recipe.inputs) {
+          const unit = resolve(input.id, depth);
+          if (!unit) break;
+          steps.push({ ...unit, count: input.count, returnable: isReturnable(input) });
+        }
+        if (steps.length !== recipe.inputs.length) continue;
+        const feeRate = params.stationFeeByCity[craftCity] ?? params.stationFeePer100Nutrition;
+        const feeKnown = recipe.value !== undefined;
+        const stationCost = params.stationFeePerCraft + (feeKnown ? stationFee(recipe.value as number, feeRate) : 0);
+        const inputs = steps.reduce((sum, m) => sum + m.count * m.unitPrice * (m.returnable ? 1 - rate : 1), 0);
+        const unitPrice = (inputs + stationCost + recipe.silver) / recipe.amount;
+        if (best && unitPrice >= best.unitPrice) continue;
+        best = {
+          id: item.id,
+          count: 1,
+          city: craftCity,
+          unitPrice,
+          returnable: true,
+          ageHours: Math.max(0, ...steps.map((m) => m.ageHours)),
+          via: { craftCity, returnRate: rate, stationFee: stationCost, feeKnown, steps },
+        };
+      }
+    }
+    return best;
+  };
+
+  const resolve: UnitResolver = (id, depth) => {
+    const key = `${id}|${depth}`;
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    let best: MaterialLine | null = null;
+    const quotes = book.sellsFor(id, params.buyCities);
+    if (quotes.length > 0) {
+      const cheapest = quotes.reduce((a, b) => (b.quote.price < a.quote.price ? b : a));
+      best = { id, count: 1, city: cheapest.city, unitPrice: cheapest.quote.price, returnable: true, ageHours: cheapest.quote.ageHours };
+    }
+    const item = depth > 0 ? refining.get(id) : undefined;
+    if (item) {
+      const made = cheapestCraft(item, depth - 1);
+      if (made && (!best || made.unitPrice < best.unitPrice)) best = made;
+    }
+    memo.set(key, best);
+    return best;
+  };
+  return resolve;
+}
+
+interface BuyPlan {
+  mode: "cheapest" | "single";
+  lines: MaterialLine[];
+}
+
+/** Purchase plans for one recipe; none when an ingredient has no usable price. */
+function buyPlans(recipe: Recipe, params: Params, resolve: UnitResolver, resolveIn: (city: string) => UnitResolver): BuyPlan[] {
   const plans: BuyPlan[] = [];
-  const cheapestCities = new Set<string>();
+  let cheapestCity: string | null = null;
+
   if (params.sourcing !== "single") {
-    const lines = perInput.map(({ input, quotes }) => {
-      const best = quotes.reduce((a, b) => (b.quote.price < a.quote.price ? b : a));
-      cheapestCities.add(best.city);
-      return { input, city: best.city, price: best.quote.price, ageHours: best.quote.ageHours };
-    });
-    plans.push({ mode: "cheapest", lines });
+    const lines: MaterialLine[] = [];
+    for (const input of recipe.inputs) {
+      const unit = resolve(input.id, params.maxDepth);
+      if (!unit) break;
+      lines.push({ ...unit, count: input.count, returnable: isReturnable(input) });
+    }
+    if (lines.length === recipe.inputs.length) {
+      plans.push({ mode: "cheapest", lines });
+      const cities = new Set(lines.flatMap(leafCities));
+      if (cities.size === 1) cheapestCity = [...cities][0] as string;
+    }
   }
+
   if (params.sourcing !== "cheapest") {
     for (const city of params.buyCities) {
       // A plan that buys everything in the cheapest city is already covered.
-      if (cheapestCities.size === 1 && cheapestCities.has(city) && params.sourcing === "both") continue;
-      const lines: BuyPlan["lines"] = [];
-      for (const { input, quotes } of perInput) {
-        const q = quotes.find((x) => x.city === city);
-        if (!q) break;
-        lines.push({ input, city, price: q.quote.price, ageHours: q.quote.ageHours });
+      if (cheapestCity === city && params.sourcing === "both") continue;
+      // Every purchase, those that feed a crafted ingredient included, happens in this one city.
+      const here = resolveIn(city);
+      const lines: MaterialLine[] = [];
+      for (const input of recipe.inputs) {
+        const unit = here(input.id, params.maxDepth);
+        if (!unit) break;
+        lines.push({ ...unit, count: input.count, returnable: isReturnable(input) });
       }
-      if (lines.length === perInput.length) plans.push({ mode: "single", lines });
+      if (lines.length === recipe.inputs.length) plans.push({ mode: "single", lines });
     }
   }
   return plans;
@@ -264,7 +374,24 @@ function buyPlans(recipe: Recipe, book: PriceBook, params: Params): BuyPlan[] | 
  * Revenue is the expectation over the crafted quality. A route is skipped when any price
  * it needs is missing or too old.
  */
-export function computeRoutes(scope: readonly ScopedRecipe[], book: PriceBook, bonuses: CityBonuses, params: Params): Route[] {
+export function computeRoutes(
+  scope: readonly ScopedRecipe[],
+  book: PriceBook,
+  bonuses: CityBonuses,
+  params: Params,
+  /** Refined resources that may be crafted instead of bought; defaults to the ones found in the scope. */
+  refining: ReadonlyMap<string, CraftItem> = refiningTable(scope.map((s) => s.item)),
+): Route[] {
+  const resolve = unitResolver(refining, book, bonuses, params);
+  const perCity = new Map<string, UnitResolver>();
+  const resolveIn = (city: string): UnitResolver => {
+    let known = perCity.get(city);
+    if (!known) {
+      known = unitResolver(refining, book, bonuses, { ...params, buyCities: params.buyCities.includes(city) ? [city] : [] });
+      perCity.set(city, known);
+    }
+    return known;
+  };
   const routes: Route[] = [];
   const bonusDistribution = qualityDistribution(params.qualityBonus);
   const normalOnly = bonusDistribution.map((_, i) => (i === 0 ? 1 : 0));
@@ -279,8 +406,8 @@ export function computeRoutes(scope: readonly ScopedRecipe[], book: PriceBook, b
     }
     if (rates.size === 0) continue;
 
-    const plans = buyPlans(recipe, book, params);
-    if (!plans || plans.length === 0) continue;
+    const plans = buyPlans(recipe, params, resolve, resolveIn);
+    if (plans.length === 0) continue;
 
     const quotes: CityQuote[] = [];
     for (const city of params.sellCities) {
@@ -294,16 +421,11 @@ export function computeRoutes(scope: readonly ScopedRecipe[], book: PriceBook, b
     const recipeIndex = item.recipes.indexOf(recipe);
 
     for (const plan of plans) {
-      const materials: MaterialLine[] = plan.lines.map((l) => ({
-        id: l.input.id,
-        count: l.input.count,
-        city: l.city,
-        unitPrice: l.price,
-        returnable: isReturnable(l.input),
-        ageHours: l.ageHours,
-      }));
+      const materials = plan.lines;
       const materialsAge = Math.max(0, ...materials.map((m) => m.ageHours));
-      const buyCities = [...new Set(materials.map((m) => m.city))].sort();
+      const buyCities = [...new Set(materials.flatMap(leafCities))].sort();
+      const madeAt = materials.flatMap(madeCities);
+      const unknownInnerFee = materials.some(hasUnknownFee);
 
       for (const [craftCity, rate] of rates) {
         const materialsCost = materials.reduce((sum, m) => sum + m.count * m.unitPrice * (m.returnable ? 1 - rate : 1), 0);
@@ -312,7 +434,7 @@ export function computeRoutes(scope: readonly ScopedRecipe[], book: PriceBook, b
         const stationCost = params.stationFeePerCraft + (feeKnown ? stationFee(recipe.value as number, feeRate) : 0);
 
         for (const quote of quotes) {
-          const stops = [...new Set([...buyCities, craftCity, physicalCity(quote.city)])];
+          const stops = [...new Set([...buyCities, ...madeAt, craftCity, physicalCity(quote.city)])];
           const legs = stops.length - 1;
           const transportCost = (legs * params.transportCostPerLeg) / Math.max(1, params.craftsPerTrip);
           const spent = materialsCost + stationCost + recipe.silver + transportCost;
@@ -322,7 +444,7 @@ export function computeRoutes(scope: readonly ScopedRecipe[], book: PriceBook, b
           const flags: string[] = [];
           if (medianPrice !== null && (quote.expectedGross > medianPrice * 3 || quote.expectedGross < medianPrice / 3)) flags.push("price-outlier");
           if (quote.pricedShare < 0.999) flags.push("partly-unpriced");
-          if (feeRate > 0 && !feeKnown) flags.push("station-fee-unknown");
+          if (feeRate > 0 && (!feeKnown || unknownInnerFee)) flags.push("station-fee-unknown");
 
           routes.push({
             id: `${item.id}|${recipeIndex}|${plan.mode}:${buyCities.join("+")}|${craftCity}|${quote.city}`,

@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { AlbionApiClient } from "../src/api/client.ts";
-import { SELL_CITIES, scopeIds, selectScope } from "../src/calc/routes.ts";
+import { SELL_CITIES, refiningTable, scopeIds, selectScope } from "../src/calc/routes.ts";
 import type { CityBonuses } from "../src/recipes/bonuses.ts";
 import type { CraftItem, Recipe, RecipesFile } from "../src/recipes/types.ts";
 import { encodeHistory, encodePrices, type Snapshot } from "../src/site/snapshot.ts";
@@ -24,7 +24,7 @@ const names = JSON.parse(await readFile(resolve("data/item-names.json"), "utf8")
 const values = JSON.parse(await readFile(resolve("data/item-values.json"), "utf8")) as Record<string, number>;
 
 const scope = selectScope(recipes.items);
-const ids = scopeIds(scope);
+const ids = new Set(scopeIds(scope));
 
 // Keep each item with its in-scope recipes only.
 const items = new Map<string, CraftItem>();
@@ -47,19 +47,35 @@ for (const { item, recipe } of scope) {
   else items.set(item.id, { ...item, recipes: [scoped] });
 }
 
+// History is fetched for the items the site ranks; the refining chain only needs prices.
+const rankedIds = [...items.keys()].sort();
+
+// Refined resources of every tier, so a route can craft an ingredient instead of buying it.
+for (const item of refiningTable(recipes.items).values()) {
+  ids.add(item.id);
+  for (const recipe of item.recipes) for (const input of recipe.inputs) ids.add(input.id);
+  if (items.has(item.id)) continue;
+  items.set(item.id, { ...item, recipes: item.recipes.map((recipe) => {
+    const value = recipeValue(recipe);
+    return value === undefined ? recipe : { ...recipe, value };
+  }) });
+}
+
 const scopeNames: Record<string, string> = {};
-for (const { recipe } of scope) {
-  for (const input of recipe.inputs) {
-    const name = names[input.id];
-    if (name) scopeNames[input.id] = name;
+for (const item of items.values()) {
+  for (const recipe of item.recipes) {
+    for (const input of recipe.inputs) {
+      const name = names[input.id];
+      if (name) scopeNames[input.id] = name;
+    }
   }
 }
 
 const client = new AlbionApiClient({ server: "europe" });
 const now = Date.now();
-const rows = await client.getPrices(ids, { locations: [...SELL_CITIES], qualities: [1, 2, 3, 4, 5] });
+const rows = await client.getPrices([...ids].sort(), { locations: [...SELL_CITIES], qualities: [1, 2, 3, 4, 5] });
 const weekAgo = new Date(now - 8 * 86_400_000).toISOString().slice(0, 10);
-const series = await client.getHistory([...items.keys()].sort(), { locations: [...SELL_CITIES], qualities: [1, 2, 3, 4, 5], timeScale: 24, date: weekAgo });
+const series = await client.getHistory(rankedIds, { locations: [...SELL_CITIES], qualities: [1, 2, 3, 4, 5], timeScale: 24, date: weekAgo });
 
 const fresh = rows.filter((r) => {
   const newest = Math.max(r.sellMinDate ?? 0, r.buyMaxDate ?? 0);

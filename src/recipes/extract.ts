@@ -43,6 +43,8 @@ export interface ExtractOptions {
   shopCategories?: readonly string[];
   /** Also extract refined resources (planks, bars, leather, cloth, stone blocks). On by default. */
   refined?: boolean;
+  /** Lowest tier of refined resources: their recipes start from tier 2, and a refining chain needs them all. */
+  refinedMinTier?: number;
 }
 
 export interface ExtractResult {
@@ -156,7 +158,7 @@ export function extractCraftItems(dump: unknown, options: ExtractOptions = {}): 
       if (!isObj(raw) || str(raw, "@shopsubcategory1") !== REFINED_SHOP_CATEGORY) continue;
       const base = str(raw, "@uniquename");
       const tier = num(raw, "@tier", -1);
-      if (!base || tier < minTier || tier > maxTier || EXCLUDED_ID.test(base)) continue;
+      if (!base || tier < (options.refinedMinTier ?? 2) || tier > maxTier || EXCLUDED_ID.test(base)) continue;
       // Enchanted resources are separate entries with their own market id; not covered yet.
       if (/_LEVEL\d/.test(base)) continue;
       const recipes = parseRecipes(raw["craftingrequirements"]);

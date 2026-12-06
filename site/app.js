@@ -3,7 +3,7 @@ import { PriceBook } from "./engine/calc/price-book.js";
 import { QUALITY_BONUS_PRESETS } from "./engine/calc/quality.js";
 import { SCENARIOS, bestPerKey } from "./engine/calc/ranking.js";
 import { AlbionApiClient } from "./engine/api/client.js";
-import { MARKET_CITIES, SELL_CITIES, computeRoutes, defaultParams, selectScope } from "./engine/calc/routes.js";
+import { MARKET_CITIES, SELL_CITIES, computeRoutes, defaultParams, refiningTable, selectScope } from "./engine/calc/routes.js";
 import { decodeHistory, decodePrices } from "./engine/site/snapshot.js";
 
 const CATEGORY_LABELS = {
@@ -83,6 +83,7 @@ const FIELDS = {
   daily: "p-daily",
   transport: "p-transport",
   trip: "p-trip",
+  depth: "p-depth",
   q: "f-search",
   cat: "f-category",
   tier: "f-tier",
@@ -122,6 +123,8 @@ function restoreView() {
 const state = {
   snapshot: null,
   scope: [],
+  /** Refined resources of every tier, which a route may craft instead of buying. */
+  refining: new Map(),
   prices: [],
   history: null,
   /** Verified, reliable routes for the current calculation parameters. */
@@ -167,9 +170,10 @@ function recompute() {
     transportCostPerLeg: number("p-transport"),
     craftsPerTrip: Math.max(1, number("p-trip", 50)),
     sourcing: "both",
+    maxDepth: Number($("p-depth").value),
   };
   const book = new PriceBook(state.prices, state.now, Number($("p-age").value));
-  const routes = computeRoutes(state.scope, book, state.snapshot.bonuses, params);
+  const routes = computeRoutes(state.scope, book, state.snapshot.bonuses, params, state.refining);
   const verified = verifyRoutes(routes.filter((r) => r.profit > 0), state.history);
   state.reliable = verified.filter(isReliable);
   $("status").textContent = `${routes.length.toLocaleString("fr-FR")} combinaisons calculées en ${Math.round(performance.now() - started)} ms`;
@@ -247,11 +251,26 @@ function currentRows() {
   return rows;
 }
 
+/** One ingredient line; an ingredient that is crafted lists its own inputs below it. */
+function addMaterial(list, m) {
+  const name = state.snapshot.names[m.id] ?? m.id;
+  const how = m.via ? `fabriqué à ${m.via.craftCity}, retour ${(m.via.returnRate * 100).toFixed(1)} %` : m.city;
+  list.append(el("li", {}, el("span", {}, `${m.count} × ${name} (${how})`), el("span", {}, fmt(m.count * m.unitPrice))));
+  if (!m.via) return;
+  const inner = el("ul", { class: "nested" });
+  for (const step of m.via.steps) addMaterial(inner, step);
+  list.append(el("li", { class: "nested-item" }, inner));
+}
+
+/** Every item id a line depends on, the ingredients of crafted ones included. */
+function collectIds(m, into) {
+  into.add(m.id);
+  if (m.via) for (const step of m.via.steps) collectIds(step, into);
+}
+
 function detailRow(r) {
   const materials = el("ul");
-  for (const m of r.materials) {
-    materials.append(el("li", {}, el("span", {}, `${m.count} × ${state.snapshot.names[m.id] ?? m.id} (${m.city})`), el("span", {}, fmt(m.count * m.unitPrice))));
-  }
+  for (const m of r.materials) addMaterial(materials, m);
   const mix = el("ul");
   for (const q of r.qualityMix) {
     mix.append(el("li", {}, el("span", {}, `Qualité ${q.quality} · ${(q.share * 100).toFixed(1)} %`), el("span", {}, fmt(q.price))));
@@ -340,7 +359,7 @@ async function refreshPrices() {
   const ids = new Set();
   for (const r of lines) {
     ids.add(r.itemId);
-    for (const m of r.materials) ids.add(m.id);
+    for (const m of r.materials) collectIds(m, ids);
   }
   button.disabled = true;
   $("status").textContent = `Actualisation de ${ids.size} items…`;
@@ -386,6 +405,7 @@ function setup(snapshot) {
   state.snapshot = snapshot;
   state.now = snapshot.generatedAt;
   state.scope = selectScope(snapshot.items);
+  state.refining = refiningTable(snapshot.items);
   state.prices = decodePrices(snapshot.prices);
   state.history = new HistoryBook(decodeHistory(snapshot.history), snapshot.generatedAt);
 
@@ -397,7 +417,8 @@ function setup(snapshot) {
   fillSelect($("p-quality"), Object.keys(QUALITY_BONUS_PRESETS).map((p) => [p, PRESET_LABELS[p] ?? p]));
   $("p-quality").value = "mid";
   fillSelect($("f-scenario"), SCENARIOS.map((s) => [s.name, SCENARIO_LABELS[s.name] ?? s.name]));
-  const items = snapshot.items;
+  // Filters list what the table ranks, not the lower tiers kept only for the refining chain.
+  const items = state.scope.map((s) => s.item);
   const categories = [...new Set(items.map((i) => i.craftingCategory))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "fr"));
   fillSelect($("f-category"), categories.map((c) => [c ?? NO_CATEGORY, categoryLabel(c)]));
   fillSelect($("f-tier"), [...new Set(items.map((i) => i.tier))].sort().map((t) => [String(t), `T${t}`]));
@@ -414,7 +435,7 @@ function setup(snapshot) {
   showStaleness();
 
   const slowRecompute = debounce(recompute, 250);
-  for (const id of ["p-premium", "p-quality", "p-age"]) $(id).addEventListener("change", recompute);
+  for (const id of ["p-premium", "p-quality", "p-age", "p-depth"]) $(id).addEventListener("change", recompute);
   for (const id of ["p-fee", "p-station", "p-daily", "p-transport", "p-trip", ...MARKET_CITIES.map(feeId)]) $(id).addEventListener("input", slowRecompute);
   for (const id of ["f-search", "f-category", "f-tier", "f-scenario", "f-sell"]) $(id).addEventListener("input", render);
   $("export").addEventListener("click", exportCsv);

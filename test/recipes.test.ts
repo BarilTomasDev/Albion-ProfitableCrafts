@@ -199,8 +199,8 @@ const refinedDump = {
 
 test("extracts refined resources as normal-quality items of their raw resource category", () => {
   const { items } = extractCraftItems(refinedDump);
-  assert.deepEqual(items.map((i) => i.id), ["T4_PLANKS"]);
-  const planks = items[0];
+  assert.deepEqual(items.map((i) => i.id), ["T2_PLANKS", "T4_PLANKS"]);
+  const planks = items.find((i) => i.id === "T4_PLANKS");
   assert.ok(planks);
   assert.equal(planks.craftingCategory, "wood");
   assert.equal(planks.shopCategory, "refinedresources");
@@ -212,4 +212,9 @@ test("extracts refined resources as normal-quality items of their raw resource c
 
 test("refined resources can be left out", () => {
   assert.deepEqual(extractCraftItems(refinedDump, { refined: false }).items, []);
+});
+
+test("refined resources start from tier 2 so a refining chain is complete, unless a floor is set", () => {
+  assert.ok(extractCraftItems(refinedDump).items.some((i) => i.id === "T2_PLANKS"));
+  assert.deepEqual(extractCraftItems(refinedDump, { refinedMinTier: 3 }).items.map((i) => i.id), ["T4_PLANKS"]);
 });
