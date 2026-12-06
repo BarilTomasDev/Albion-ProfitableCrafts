@@ -56,14 +56,14 @@ Chaque item se rattache à sa catégorie par `@craftingcategory`.
 
 ## 3. Frais de station
 
-`frais = valeur_item × 0,1125 × (tarif par 100 nutrition) / 100` 🟡
+`frais = valeur_item × 0,1125 × (tarif par 100 nutrition) / 100` ✅ pour le raffinage (mesure en jeu, 2026-12-06 : 100 planches T4 à 300 par 100 nutrition ont coûté 540 silver, soit 16 × 0,1125 × 3 = 5,4 par craft) ; 🟡 pour l'équipement
 
 - Source de la formule : note de patch relayée par des guides (« silver par 100 nutrition », nutrition = valeur d'item × 0,1125), non reconfirmée en jeu ❌.
 - **Valeur d'item** : les dumps portent `@itemvalue` sur les ressources (T4 = 16, T5 = 32, T6 = 64, T7 = 128, T8 = 256 ✅, soit 2 à la puissance du tier) mais pas sur les équipements. Hypothèse 🟡 : la valeur d'un craft est la somme des valeurs de ses ingrédients (épée T4 : 16 barres × 16 + 8 cuirs × 16 = 384). Un équipement utilisé comme ingrédient prend la somme de sa propre recette (141 cas dérivés). Couverture : 2 024 recettes sur 2 089 (périmètre avec enchantements) ; 569 sur 574 recettes du périmètre du site. Une recette sans valeur n'est pas facturée et porte le drapeau `station-fee-unknown`.
 - Le **tarif par 100 nutrition** est fixé par le propriétaire de la station : saisie utilisateur, général ou par ville de craft (`stationFeePer100Nutrition`, `stationFeeByCity`). Défaut 0.
 - Un montant fixe par craft reste possible (`stationFeePerCraft`) et s'ajoute.
 - Valeur de référence : à 100 par 100 nutrition, une épée T4 coûte 43,2 en frais.
-- À calibrer en jeu : comparer le coût affiché par une station pour un craft connu avec la formule.
+- Mesure en jeu du 2026-12-06 : la formule est confirmée pour le raffinage (voir plus haut). Reste à la confirmer pour un équipement, dont la valeur d'item est une hypothèse.
 
 ## 4. Focus
 

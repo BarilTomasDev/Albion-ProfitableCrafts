@@ -23,6 +23,10 @@ Particularités :
 - **`@itemvalue` absent** : la valeur d'item (frais de station) n'est pas dans les dumps ([[formulas]]).
 - `@craftingcategory` (ex. `sword`, `plate_armor`, `offhand`, `gatherergear`, `tools`) relie l'item aux bonus de ville.
 
+## Ressources raffinées
+
+`extractCraftItems` lit aussi la section `simpleitem` : les entrées de sous-catégorie `refinedresources` (planches, barres de métal, cuir, tissu, pierre taillée), tiers 3 à 8, sans les variantes `_LEVEL` (enchantements, pas encore couverts). 30 items de base en plus ; qualité toujours Normale ; la recette alternative avec jeton de faction est marquée non échangeable. Leur `@craftingcategory` (`wood`, `ore`, `hide`, `fiber`, `rock`) relie la ressource au bonus de ville ([[formulas]] §3bis).
+
 ## Volumétrie (équipement T3–T8 de la catégorie arme, armure, casque, bottes, cape, main gauche, sac, tenue de récolte, outil)
 
 | Élément | Valeur |

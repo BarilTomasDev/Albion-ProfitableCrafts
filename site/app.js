@@ -38,6 +38,11 @@ const CATEGORY_LABELS = {
   cloth_armor: "Robes",
   cloth_helmet: "Capuches de tissu",
   cloth_shoes: "Sandales",
+  wood: "Raffinage : planches",
+  ore: "Raffinage : barres de métal",
+  hide: "Raffinage : cuir",
+  fiber: "Raffinage : tissu",
+  rock: "Raffinage : pierre taillée",
 };
 
 const SCENARIO_LABELS = {

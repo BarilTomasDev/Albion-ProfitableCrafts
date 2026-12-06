@@ -349,3 +349,66 @@ test("the flat fee and the nutrition fee add up", () => {
   const route = computeRoutes(selectScope([valued(384)]), feeBook(), bonuses, { ...params, stationFeePerCraft: 10, stationFeePer100Nutrition: 100 })[0]!;
   close(route.stationFee, 53.2);
 });
+
+const planks: CraftItem = {
+  id: "T4_PLANKS",
+  base: "T4_PLANKS",
+  tier: 4,
+  enchant: 0,
+  maxQuality: 1,
+  craftingCategory: "wood",
+  shopCategory: "refinedresources",
+  shopSubCategory: "planks",
+  name: "Pine Planks",
+  recipes: [
+    {
+      value: 16,
+      silver: 0,
+      time: 0.04,
+      focus: 54,
+      amount: 1,
+      inputs: [
+        { id: "T4_WOOD", count: 2 },
+        { id: "T3_PLANKS", count: 1 },
+      ],
+    },
+  ],
+};
+
+test("refining uses the refining base bonus and the raw resource specialisation", () => {
+  const fortSterling = { cluster: "4000", crafting: 0.18, refining: 0.3, categories: { wood: 0.4 } };
+  close(productionBonus(fortSterling, "wood", 0, true), 0.7);
+  close(productionBonus(fortSterling, "wood", 0, false), 0.58);
+  close(productionBonus(fortSterling, "ore", 0, true), 0.3);
+});
+
+test("a planks route returns 36.7 percent in Fort Sterling and pays the measured station fee", () => {
+  const bonusTable: CityBonuses = {
+    "Fort Sterling": { cluster: "4000", crafting: 0.18, refining: 0.18, categories: { wood: 0.4 } },
+    Lymhurst: { cluster: "1000", crafting: 0.18, refining: 0.18, categories: { fiber: 0.4 } },
+  };
+  const book = new PriceBook(
+    [row("T4_WOOD", "Lymhurst", 94), row("T3_PLANKS", "Lymhurst", 194), row("T4_PLANKS", "Lymhurst", 333)],
+    NOW,
+    24,
+  );
+  const routeParams: Params = {
+    ...defaultParams,
+    craftCities: ["Fort Sterling", "Lymhurst"],
+    buyCities: ["Lymhurst"],
+    sellCities: ["Lymhurst"],
+    stationFeePer100Nutrition: 300,
+  };
+  const routes = computeRoutes([{ item: planks, recipe: planks.recipes[0] as CraftItem["recipes"][number] }], book, bonusTable, routeParams);
+  const inFortSterling = routes.find((r) => r.craftCity === "Fort Sterling");
+  const inLymhurst = routes.find((r) => r.craftCity === "Lymhurst");
+  assert.ok(inFortSterling && inLymhurst);
+  close(inFortSterling.returnRate, 1 - 1 / 1.58, 1e-9);
+  close(inLymhurst.returnRate, 1 - 1 / 1.18, 1e-9);
+  // 100 crafts cost 540 silver at 300 per 100 nutrition (measured in game).
+  close(inFortSterling.stationFee, 5.4, 1e-9);
+  close(inFortSterling.materialsCost, (2 * 94 + 194) * (1 - inFortSterling.returnRate), 1e-9);
+  close(inFortSterling.netRevenue, 333 * 0.935, 1e-9);
+  assert.ok(inFortSterling.profit > inLymhurst.profit);
+  assert.equal(inFortSterling.qualityMix.length, 1);
+});

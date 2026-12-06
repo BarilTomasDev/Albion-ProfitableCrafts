@@ -33,11 +33,16 @@ export const DEFAULT_SHOP_CATEGORIES: readonly string[] = [
 const EXCLUDED_ID = /_(TEST|NONTRADABLE|UNIQUE)/;
 const UNTRADABLE_INPUT = /QUESTITEM_|FACTION_[A-Z]+_TOKEN|UNIQUE_CONSUMABLE/;
 
+/** Shop sub-category the dumps give to planks, metal bars, leather, cloth and stone blocks. */
+export const REFINED_SHOP_CATEGORY = "refinedresources";
+
 export interface ExtractOptions {
   names?: ReadonlyMap<string, string>;
   minTier?: number;
   maxTier?: number;
   shopCategories?: readonly string[];
+  /** Also extract refined resources (planks, bars, leather, cloth, stone blocks). On by default. */
+  refined?: boolean;
 }
 
 export interface ExtractResult {
@@ -143,6 +148,33 @@ export function extractCraftItems(dump: unknown, options: ExtractOptions = {}): 
         const id = `${base}@${level}`;
         push({ id, enchant: level, name: names?.get(id) ?? names?.get(base) ?? null, recipes, ...common });
       }
+    }
+  }
+
+  if (options.refined ?? true) {
+    for (const raw of list(root["simpleitem"])) {
+      if (!isObj(raw) || str(raw, "@shopsubcategory1") !== REFINED_SHOP_CATEGORY) continue;
+      const base = str(raw, "@uniquename");
+      const tier = num(raw, "@tier", -1);
+      if (!base || tier < minTier || tier > maxTier || EXCLUDED_ID.test(base)) continue;
+      // Enchanted resources are separate entries with their own market id; not covered yet.
+      if (/_LEVEL\d/.test(base)) continue;
+      const recipes = parseRecipes(raw["craftingrequirements"]);
+      if (recipes.length === 0) continue;
+      counts.baseItems += 1;
+      push({
+        id: base,
+        base,
+        tier,
+        enchant: 0,
+        // Resources have no quality: every craft ends Normal.
+        maxQuality: 1,
+        craftingCategory: str(raw, "@craftingcategory") ?? null,
+        shopCategory: REFINED_SHOP_CATEGORY,
+        shopSubCategory: str(raw, "@shopsubcategory2") ?? null,
+        name: names?.get(base) ?? null,
+        recipes,
+      });
     }
   }
 

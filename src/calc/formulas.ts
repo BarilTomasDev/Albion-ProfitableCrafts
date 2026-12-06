@@ -27,11 +27,11 @@ export const stationFee = (itemValue: number, silverPer100Nutrition: number): nu
 
 /**
  * Local production bonus of a city for a crafting category.
- * Base city bonus plus the category bonus when the city specialises in it.
+ * Base city bonus (crafting, or refining for resources) plus the category bonus when the city specialises in it.
  */
-export function productionBonus(city: CityBonus, category: string | null, daily = 0): number {
+export function productionBonus(city: CityBonus, category: string | null, daily = 0, refining = false): number {
   const specialisation = category ? (city.categories[category] ?? 0) : 0;
-  return city.crafting + specialisation + daily;
+  return (refining ? city.refining : city.crafting) + specialisation + daily;
 }
 
 /** Share of ingredients given back: 1 - 1 / (1 + production bonus). */

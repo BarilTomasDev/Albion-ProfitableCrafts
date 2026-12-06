@@ -1,4 +1,4 @@
-import { hasArtefact, isReturnable, isTradableRecipe } from "../recipes/helpers.ts";
+import { hasArtefact, isRefining, isReturnable, isTradableRecipe } from "../recipes/helpers.ts";
 import type { CityBonuses } from "../recipes/bonuses.ts";
 import type { CraftItem, Recipe } from "../recipes/types.ts";
 import { netInstantSale, netSellOrder, productionBonus, returnRate, stationFee } from "./formulas.ts";
@@ -275,7 +275,7 @@ export function computeRoutes(scope: readonly ScopedRecipe[], book: PriceBook, b
     const rates = new Map<string, number>();
     for (const city of params.craftCities) {
       const bonus = bonuses[city];
-      if (bonus) rates.set(city, returnRate(productionBonus(bonus, item.craftingCategory, params.dailyBonus)));
+      if (bonus) rates.set(city, returnRate(productionBonus(bonus, item.craftingCategory, params.dailyBonus, isRefining(item))));
     }
     if (rates.size === 0) continue;
 

@@ -168,3 +168,48 @@ test("serialized output is valid JSON with one item per line", () => {
   assert.equal(parsed.schema, 1);
   assert.equal(text.trimEnd().split("\n").length, items.length + 2);
 });
+
+const refinedDump = {
+  items: {
+    simpleitem: [
+      {
+        "@uniquename": "T4_PLANKS",
+        "@tier": "4",
+        "@shopcategory": "crafting",
+        "@shopsubcategory1": "refinedresources",
+        "@shopsubcategory2": "planks",
+        "@craftingcategory": "wood",
+        craftingrequirements: [
+          { "@silver": "0", "@time": "0.04167", "@craftingfocus": "54", "@amountcrafted": "1", craftresource: [res("T4_WOOD", 2), res("T3_PLANKS", 1)] },
+          {
+            "@silver": "0",
+            "@time": "0.04167",
+            "@craftingfocus": "54",
+            "@amountcrafted": "1",
+            craftresource: [res("T4_WOOD", 1), res("T1_FACTION_FOREST_TOKEN_1", 1), res("T3_PLANKS", 1)],
+          },
+        ],
+      },
+      { "@uniquename": "T4_PLANKS_LEVEL1", "@tier": "4", "@shopsubcategory1": "refinedresources", craftingrequirements: { craftresource: res("T4_WOOD_LEVEL1", 2) } },
+      { "@uniquename": "T2_PLANKS", "@tier": "2", "@shopsubcategory1": "refinedresources", craftingrequirements: { craftresource: res("T2_WOOD", 1) } },
+      { "@uniquename": "T4_WOOD", "@tier": "4", "@shopsubcategory1": "rawresources" },
+    ],
+  },
+};
+
+test("extracts refined resources as normal-quality items of their raw resource category", () => {
+  const { items } = extractCraftItems(refinedDump);
+  assert.deepEqual(items.map((i) => i.id), ["T4_PLANKS"]);
+  const planks = items[0];
+  assert.ok(planks);
+  assert.equal(planks.craftingCategory, "wood");
+  assert.equal(planks.shopCategory, "refinedresources");
+  assert.equal(planks.maxQuality, 1);
+  assert.equal(planks.recipes.length, 2);
+  assert.deepEqual(planks.recipes[0]?.inputs, [{ id: "T4_WOOD", count: 2 }, { id: "T3_PLANKS", count: 1 }]);
+  assert.equal(planks.recipes[0]?.focus, 54);
+});
+
+test("refined resources can be left out", () => {
+  assert.deepEqual(extractCraftItems(refinedDump, { refined: false }).items, []);
+});
