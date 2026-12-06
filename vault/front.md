@@ -13,6 +13,8 @@ Dossier `site/`, sans framework : `index.html`, `styles.css`, `app.js` (modules 
 - **Noms des matériaux** : `data/item-names.json` (1 633 ingrédients, produit par `npm run names` à partir de `formatted/items.txt`, lancé aussi par `npm run recipes`) ; le snapshot n'embarque que ceux du périmètre.
 - **Vue partageable** : paramètres, filtres et tri sont conservés dans l'adresse (`#premium=0&quality=max&cat=tools…`) ; seules les valeurs qui diffèrent du défaut y figurent.
 - **Bandeau de retard** : s'affiche si les prix ont plus de 2 h (cycle de mise à jour en panne ou en retard).
+- **Marge** : colonne et tri. Marge = profit par craft sur le prix prudent, divisé par ce que coûte un craft (matériaux après retour, frais, transport).
+- **Export CSV** : bouton au-dessus du tableau, exporte les lignes affichées dans l'ordre courant ; séparateur point-virgule et marque d'ordre des octets, pour une ouverture directe dans un tableur français.
 - **Téléphone** : sous 700 px le tableau devient une liste de cartes (vérifié à 375 px, sans défilement horizontal de la page).
 - Essai local : `npm run build:site`, puis `npm run site` (<http://localhost:4173>).
 - Les résultats de la page coïncident avec ceux du rapport en ligne de commande (mêmes profits sur les premières lignes ; sans Premium le profit baisse ; 5 000 de frais de station retirent exactement 5 000 par craft).

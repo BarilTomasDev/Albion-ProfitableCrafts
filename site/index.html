@@ -69,7 +69,10 @@
       </div>
     </section>
 
-    <p id="count" class="muted" aria-live="polite"></p>
+    <div class="bar">
+      <p id="count" class="muted" aria-live="polite"></p>
+      <button id="export" type="button">Exporter en CSV</button>
+    </div>
 
     <section class="table-wrap" aria-label="Résultats">
       <table>
@@ -78,6 +81,7 @@
             <th data-sort="name" scope="col">Item</th>
             <th scope="col">Itinéraire (achat, craft, vente)</th>
             <th data-sort="profit" scope="col" class="num">Profit par craft</th>
+            <th data-sort="margin" scope="col" class="num">Marge</th>
             <th data-sort="quantity" scope="col" class="num">Crafts par jour</th>
             <th data-sort="dailyProfit" scope="col" class="num accent">Profit par jour</th>
             <th data-sort="ageHours" scope="col">Confiance</th>

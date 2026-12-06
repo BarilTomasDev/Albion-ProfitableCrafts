@@ -109,7 +109,7 @@ function restoreView() {
     }
   }
   const [key, dir] = (params.get("sort") ?? "").split(":");
-  if (["name", "profit", "quantity", "dailyProfit", "ageHours"].includes(key ?? "") && (dir === "1" || dir === "-1")) state.sort = { key, dir: Number(dir) };
+  if (["name", "profit", "margin", "quantity", "dailyProfit", "ageHours"].includes(key ?? "") && (dir === "1" || dir === "-1")) state.sort = { key, dir: Number(dir) };
 }
 
 const state = {
@@ -119,6 +119,8 @@ const state = {
   history: null,
   /** Verified, reliable routes for the current calculation parameters. */
   reliable: [],
+  /** Rows currently shown, in order. */
+  rows: [],
   sort: { key: "dailyProfit", dir: -1 },
   open: new Set(),
 };
@@ -149,6 +151,47 @@ function recompute() {
   render();
 }
 
+/** Profit per craft on the conservative price, divided by what one craft costs. */
+function marginOf(r) {
+  const spent = r.netRevenue - r.profit;
+  return spent > 0 ? r.check.anchoredProfit / spent : 0;
+}
+
+const csvCell = (value) => {
+  const text = String(value ?? "");
+  return /[";\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+
+/** Semicolon-separated file, which French spreadsheet software opens directly. */
+function exportCsv() {
+  const header = ["Item", "Tier", "Catégorie", "Achat", "Craft", "Vente", "Mode de vente", "Profit par craft", "Marge (%)", "Crafts par jour", "Profit par jour", "Confiance", "Âge des prix (h)"];
+  const lines = state.rows.map((r) =>
+    [
+      r.name ?? r.itemId,
+      r.tier,
+      categoryLabel(r.category),
+      r.buyCities.join(" + "),
+      r.craftCity,
+      r.sellCity,
+      r.sellMode === "instant" ? "instantané" : "ordre de vente",
+      Math.round(r.check.anchoredProfit),
+      (marginOf(r) * 100).toFixed(1),
+      r.check.realisticQty,
+      Math.round(r.check.realisticProfit),
+      r.check.confidence,
+      Math.round(r.worstAgeHours),
+    ]
+      .map(csvCell)
+      .join(";"),
+  );
+  const blob = new Blob(["\uFEFF" + [header.join(";"), ...lines].join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
+  const link = el("a", { href: URL.createObjectURL(blob), download: "routes-craft.csv" });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 function currentRows() {
   const search = $("f-search").value.trim().toLowerCase();
   const category = $("f-category").value;
@@ -169,6 +212,7 @@ function currentRows() {
   const value = {
     name: (r) => r.name ?? "",
     profit: (r) => r.check.anchoredProfit,
+    margin: (r) => marginOf(r),
     quantity: (r) => r.check.realisticQty,
     dailyProfit: (r) => r.check.realisticProfit,
     ageHours: (r) => r.worstAgeHours,
@@ -199,18 +243,19 @@ function detailRow(r) {
   return el(
     "tr",
     { class: "detail" },
-    el("td", { colspan: "6" }, el("div", { class: "detail-grid" }, section("Matériaux", materials), section("Prix de vente par qualité", mix), section("Détails", facts))),
+    el("td", { colspan: "7" }, el("div", { class: "detail-grid" }, section("Matériaux", materials), section("Prix de vente par qualité", mix), section("Détails", facts))),
   );
 }
 
 function render() {
   saveView();
   const rows = currentRows();
+  state.rows = rows;
   const body = $("rows");
   body.replaceChildren();
   $("count").textContent = `${rows.length} items`;
   if (rows.length === 0) {
-    body.append(el("tr", {}, el("td", { colspan: "6", class: "empty" }, "Aucune route ne correspond à ces filtres.")));
+    body.append(el("tr", {}, el("td", { colspan: "7", class: "empty" }, "Aucune route ne correspond à ces filtres.")));
   }
   for (const r of rows) {
     const path = el(
@@ -229,6 +274,7 @@ function render() {
       el("td", {}, el("div", { class: "item-name" }, r.name ?? r.itemId), el("div", { class: "item-meta" }, `T${r.tier} · ${categoryLabel(r.category)}`)),
       el("td", { class: "path-cell" }, path),
       el("td", { class: "num", "data-label": "Profit par craft" }, fmt(r.check.anchoredProfit)),
+      el("td", { class: "num", "data-label": "Marge" }, `${(marginOf(r) * 100).toFixed(1)} %`),
       el("td", { class: "num", "data-label": "Crafts par jour" }, fmt(r.check.realisticQty)),
       el("td", { class: "num accent", "data-label": "Profit par jour" }, fmt(r.check.realisticProfit)),
       el("td", { "data-label": "Confiance" }, el("span", { class: `badge ${r.check.confidence}` }, el("b", {}, r.check.confidence), `${Math.round(r.worstAgeHours)} h`)),
@@ -296,6 +342,7 @@ function setup(snapshot) {
   for (const id of ["p-premium", "p-quality", "p-age"]) $(id).addEventListener("change", recompute);
   for (const id of ["p-station", "p-daily", "p-transport", "p-trip"]) $(id).addEventListener("input", slowRecompute);
   for (const id of ["f-search", "f-category", "f-tier", "f-scenario", "f-sell"]) $(id).addEventListener("input", render);
+  $("export").addEventListener("click", exportCsv);
   for (const th of document.querySelectorAll("th[data-sort]")) {
     th.addEventListener("click", () => {
       const key = th.dataset.sort;
