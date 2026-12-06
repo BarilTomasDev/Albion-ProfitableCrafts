@@ -48,6 +48,7 @@ const SCENARIO_LABELS = {
 
 const PRESET_LABELS = { none: "Aucun (0)", mid: "Moyen (500)", max: "Maximum (1 000)" };
 
+const NO_CATEGORY = "__none";
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString("fr-FR");
 const categoryLabel = (c) => CATEGORY_LABELS[c] ?? (c ? c.replaceAll("_", " ") : "Autre");
@@ -64,6 +65,51 @@ function el(tag, attrs = {}, ...children) {
 
 function fillSelect(select, options) {
   for (const [value, label] of options) select.append(el("option", { value }, label));
+}
+
+/** Page fields kept in the address, so a view can be shared or restored. */
+const FIELDS = {
+  premium: "p-premium",
+  quality: "p-quality",
+  age: "p-age",
+  station: "p-station",
+  daily: "p-daily",
+  transport: "p-transport",
+  trip: "p-trip",
+  q: "f-search",
+  cat: "f-category",
+  tier: "f-tier",
+  move: "f-scenario",
+  sell: "f-sell",
+};
+const defaults = {};
+
+const readField = (id) => ($(id).type === "checkbox" ? ($(id).checked ? "1" : "0") : $(id).value);
+
+function saveView() {
+  const params = new URLSearchParams();
+  for (const [key, id] of Object.entries(FIELDS)) {
+    const value = readField(id);
+    if (value !== defaults[id]) params.set(key, value);
+  }
+  if (state.sort.key !== "dailyProfit" || state.sort.dir !== -1) params.set("sort", `${state.sort.key}:${state.sort.dir}`);
+  const hash = params.toString();
+  history.replaceState(null, "", hash ? `#${hash}` : location.pathname + location.search);
+}
+
+function restoreView() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  for (const [key, id] of Object.entries(FIELDS)) {
+    const wanted = params.get(key);
+    if (wanted === null) continue;
+    if ($(id).type === "checkbox") $(id).checked = wanted === "1";
+    else {
+      $(id).value = wanted;
+      if ($(id).value !== wanted) $(id).value = defaults[id];
+    }
+  }
+  const [key, dir] = (params.get("sort") ?? "").split(":");
+  if (["name", "profit", "quantity", "dailyProfit", "ageHours"].includes(key ?? "") && (dir === "1" || dir === "-1")) state.sort = { key, dir: Number(dir) };
 }
 
 const state = {
@@ -114,7 +160,7 @@ function currentRows() {
     (r) =>
       scenario.match(r) &&
       (!search || (r.name ?? r.itemId).toLowerCase().includes(search)) &&
-      (!category || r.category === category) &&
+      (!category || (r.category ?? NO_CATEGORY) === category) &&
       (!tier || r.tier === Number(tier)) &&
       (!sell || r.sellCity === sell),
   );
@@ -135,7 +181,7 @@ function currentRows() {
 function detailRow(r) {
   const materials = el("ul");
   for (const m of r.materials) {
-    materials.append(el("li", {}, el("span", {}, `${m.count} × ${m.id} (${m.city})`), el("span", {}, fmt(m.count * m.unitPrice))));
+    materials.append(el("li", {}, el("span", {}, `${m.count} × ${state.snapshot.names[m.id] ?? m.id} (${m.city})`), el("span", {}, fmt(m.count * m.unitPrice))));
   }
   const mix = el("ul");
   for (const q of r.qualityMix) {
@@ -158,6 +204,7 @@ function detailRow(r) {
 }
 
 function render() {
+  saveView();
   const rows = currentRows();
   const body = $("rows");
   body.replaceChildren();
@@ -180,11 +227,11 @@ function render() {
       "tr",
       { class: "row", tabindex: "0", "aria-expanded": String(state.open.has(r.id)) },
       el("td", {}, el("div", { class: "item-name" }, r.name ?? r.itemId), el("div", { class: "item-meta" }, `T${r.tier} · ${categoryLabel(r.category)}`)),
-      el("td", {}, path),
-      el("td", { class: "num" }, fmt(r.check.anchoredProfit)),
-      el("td", { class: "num" }, fmt(r.check.realisticQty)),
-      el("td", { class: "num accent" }, fmt(r.check.realisticProfit)),
-      el("td", {}, el("span", { class: `badge ${r.check.confidence}` }, el("b", {}, r.check.confidence), `${Math.round(r.worstAgeHours)} h`)),
+      el("td", { class: "path-cell" }, path),
+      el("td", { class: "num", "data-label": "Profit par craft" }, fmt(r.check.anchoredProfit)),
+      el("td", { class: "num", "data-label": "Crafts par jour" }, fmt(r.check.realisticQty)),
+      el("td", { class: "num accent", "data-label": "Profit par jour" }, fmt(r.check.realisticProfit)),
+      el("td", { "data-label": "Confiance" }, el("span", { class: `badge ${r.check.confidence}` }, el("b", {}, r.check.confidence), `${Math.round(r.worstAgeHours)} h`)),
     );
     const toggle = () => {
       if (state.open.has(r.id)) state.open.delete(r.id);
@@ -231,9 +278,19 @@ function setup(snapshot) {
   fillSelect($("f-scenario"), SCENARIOS.map((s) => [s.name, SCENARIO_LABELS[s.name] ?? s.name]));
   const items = snapshot.items;
   const categories = [...new Set(items.map((i) => i.craftingCategory))].sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), "fr"));
-  fillSelect($("f-category"), categories.map((c) => [c, categoryLabel(c)]));
+  fillSelect($("f-category"), categories.map((c) => [c ?? NO_CATEGORY, categoryLabel(c)]));
   fillSelect($("f-tier"), [...new Set(items.map((i) => i.tier))].sort().map((t) => [String(t), `T${t}`]));
   fillSelect($("f-sell"), [...new Set(snapshot.prices.map((p) => p[1]))].sort().map((c) => [c, c]));
+
+  for (const id of Object.values(FIELDS)) defaults[id] = readField(id);
+  restoreView();
+
+  const hours = (Date.now() - snapshot.generatedAt) / 3_600_000;
+  const stale = $("stale");
+  if (hours > 2) {
+    stale.textContent = `Ces prix datent de ${Math.round(hours)} h : la mise à jour automatique a peut-être du retard. Les profits affichés peuvent ne plus être valables.`;
+    stale.hidden = false;
+  }
 
   const slowRecompute = debounce(recompute, 250);
   for (const id of ["p-premium", "p-quality", "p-age"]) $(id).addEventListener("change", recompute);

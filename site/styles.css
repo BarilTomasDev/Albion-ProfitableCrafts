@@ -36,6 +36,9 @@ h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.01em; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
 .pill { padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--soft); font-size: 13px; }
 
+.banner { margin: 0; padding: 10px 14px; border: 1px solid #6b5420; background: #2a2314; border-radius: 8px; color: #f0d9a0; }
+.banner[hidden] { display: none; }
+
 .panel {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -95,3 +98,21 @@ tr.detail td { background: #161a20; padding: 14px 16px; }
 
 .empty { padding: 28px 16px; color: var(--muted); text-align: center; }
 footer { max-width: 900px; font-size: 13px; }
+
+@media (max-width: 700px) {
+  .page { padding: 16px 12px 32px; gap: 14px; }
+  h1 { font-size: 22px; }
+  .fields label, .fields input, .fields select { width: 100%; }
+  .fields label { flex: 1 1 140px; }
+  .fields label.check { flex-basis: 100%; }
+  table { min-width: 0; }
+  thead { display: none; }
+  tr.row, tr.detail { display: block; padding: 12px 14px; border-top: 1px solid var(--line); }
+  tr.row td, tr.detail td { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0; padding: 3px 0; }
+  tr.row td:first-child, tr.detail td { display: block; padding-left: 0; }
+  tr.row td.path-cell { display: block; }
+  tr.row td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 12px; }
+  tr.row td:last-child { padding-right: 0; }
+  tr.detail { padding: 0 14px 12px; }
+}
+
