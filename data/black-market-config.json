@@ -1,0 +1,8 @@
+{
+  "royalCities": ["Bridgewatch", "Fort Sterling", "Lymhurst", "Martlock", "Thetford"],
+  "focusBonus": 0.59,
+  "maxAgeHours": 24,
+  "lowMargin": 0.15,
+  "defaultFamily": "plate_armor",
+  "defaultCraftCity": "Bridgewatch"
+}

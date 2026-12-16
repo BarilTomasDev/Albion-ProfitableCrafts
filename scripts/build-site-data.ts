@@ -3,7 +3,9 @@ import { resolve } from "node:path";
 import { AlbionApiClient } from "../src/api/client.ts";
 import { SELL_CITIES, refiningTable, scopeIds, selectScope } from "../src/calc/routes.ts";
 import type { CityBonuses } from "../src/recipes/bonuses.ts";
-import type { CraftItem, Recipe, RecipesFile } from "../src/recipes/types.ts";
+import { withValue } from "../src/recipes/helpers.ts";
+import type { CraftItem, RecipesFile } from "../src/recipes/types.ts";
+import { buildBlackMarketData, type BlackMarketConfig } from "../src/site/black-market-data.ts";
 import { encodeHistory, encodePrices, type Snapshot } from "../src/site/snapshot.ts";
 
 /**
@@ -29,19 +31,8 @@ const ids = new Set(scopeIds(scope));
 // Keep each item with its in-scope recipes only.
 const items = new Map<string, CraftItem>();
 
-/** Item value of what a craft consumes, or undefined when an ingredient has no known value. */
-function recipeValue(recipe: Recipe): number | undefined {
-  let sum = 0;
-  for (const input of recipe.inputs) {
-    const v = values[input.id];
-    if (v === undefined) return undefined;
-    sum += input.count * v;
-  }
-  return sum;
-}
 for (const { item, recipe } of scope) {
-  const value = recipeValue(recipe);
-  const scoped = value === undefined ? recipe : { ...recipe, value };
+  const scoped = withValue(recipe, values);
   const known = items.get(item.id);
   if (known) known.recipes.push(scoped);
   else items.set(item.id, { ...item, recipes: [scoped] });
@@ -55,10 +46,7 @@ for (const item of refiningTable(recipes.items).values()) {
   ids.add(item.id);
   for (const recipe of item.recipes) for (const input of recipe.inputs) ids.add(input.id);
   if (items.has(item.id)) continue;
-  items.set(item.id, { ...item, recipes: item.recipes.map((recipe) => {
-    const value = recipeValue(recipe);
-    return value === undefined ? recipe : { ...recipe, value };
-  }) });
+  items.set(item.id, { ...item, recipes: item.recipes.map((recipe) => withValue(recipe, values)) });
 }
 
 const scopeNames: Record<string, string> = {};
@@ -70,6 +58,13 @@ for (const item of items.values()) {
     }
   }
 }
+
+// Recipes of the Black Market page: no price here, the browser asks for the family it shows.
+const config = JSON.parse(await readFile(resolve("data/black-market-config.json"), "utf8")) as BlackMarketConfig;
+const blackMarket = buildBlackMarketData(recipes.items, values, names, bonuses, config);
+await mkdir(resolve("site/data"), { recursive: true });
+await writeFile(resolve("site/data/black-market.json"), JSON.stringify(blackMarket), "utf8");
+console.log(`black market: ${blackMarket.items.length} items`);
 
 const client = new AlbionApiClient({ server: "europe" });
 const now = Date.now();
@@ -94,7 +89,6 @@ const snapshot: Snapshot = {
   history: encodeHistory(series),
 };
 
-await mkdir(resolve("site/data"), { recursive: true });
 await writeFile(resolve("site/data/snapshot.json"), JSON.stringify(snapshot), "utf8");
 console.log(
   `snapshot: ${snapshot.items.length} items, ${snapshot.prices.length} prices, ${snapshot.history.length} history series; ${client.stats.requests} requests, ${client.stats.throttled} throttled`,

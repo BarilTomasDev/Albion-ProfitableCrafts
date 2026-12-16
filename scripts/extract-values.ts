@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { dumpId } from "../src/recipes/helpers.ts";
 import type { RecipesFile } from "../src/recipes/types.ts";
 
 /**
@@ -44,7 +45,7 @@ const byId = new Map(recipes.items.map((item) => [item.id, item]));
  */
 let derived = 0;
 function valueOf(id: string, seen: Set<string> = new Set()): number | undefined {
-  const known = values.get(id);
+  const known = values.get(id) ?? values.get(dumpId(id));
   if (known !== undefined) return known;
   const recipe = byId.get(id)?.recipes[0];
   if (!recipe || seen.has(id)) return undefined;

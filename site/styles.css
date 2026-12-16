@@ -58,6 +58,10 @@ body {
 }
 h1 { margin: 0; white-space: nowrap; font-size: 15px; font-weight: 700; letter-spacing: 0.02em; }
 h1 span { color: var(--muted); font-weight: 500; }
+.nav { display: flex; gap: 2px; align-self: stretch; }
+.nav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; }
+.nav a:hover { color: var(--text); }
+.nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
 .top-stats { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 13px; }
 .pill { white-space: nowrap; padding: 2px 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--soft); font-size: 12px; }
 .pill.fresh { border-color: #245a40; color: var(--good); }
@@ -203,6 +207,23 @@ tr.detail td { background: #101217; padding: 14px 16px; }
 .detail li.nested-item { display: block; }
 .detail li { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
 
+/* Black Market page */
+.margin-good { color: var(--good); font-weight: 650; }
+.margin-low { color: var(--warn); font-weight: 650; }
+.margin-negative { color: var(--bad); font-weight: 650; }
+tr.row.stale td { opacity: 0.45; }
+tr.row.stale td:first-child { opacity: 0.75; }
+.flag { color: var(--warn); font-size: 12px; }
+.pick { display: flex; align-items: flex-start; gap: 10px; }
+.pick input { flex: none; margin-top: 2px; }
+.sub-value { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.recap { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; }
+.recap .field input { width: 180px; }
+.recap ul { margin: 0; padding: 0; list-style: none; flex-basis: 100%; }
+.recap li { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; max-width: 640px; }
+.figure { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.figure strong { font-size: 17px; }
+
 .empty { padding: 28px 16px; color: var(--muted); text-align: center; }
 footer { max-width: 900px; font-size: 12px; }
 
@@ -230,12 +251,16 @@ footer { max-width: 900px; font-size: 12px; }
   .stat { padding: 9px 10px; }
   .stat strong { font-size: 17px; }
   .top-stats .muted { display: none; }
+  .nav a { padding: 0 8px; }
   .topbar { padding: 0 12px; gap: 10px; }
   h1 span { display: none; }
 }
 
 @media (max-width: 700px) {
   .stat-label { font-size: 11px; }
+  .brand h1 { display: none; }
+  .sub-value { display: inline; margin-left: 6px; }
+  .recap .field, .recap .field input { width: 100%; }
   table { min-width: 0; }
   thead { display: none; }
   tr.row, tr.detail { display: block; padding: 12px 14px; border-top: 1px solid var(--line); }
@@ -247,4 +272,14 @@ footer { max-width: 900px; font-size: 12px; }
   tr.detail { padding: 0 14px 12px; }
   .actions { width: 100%; }
   .actions .ghost, .sort { flex: 1 1 auto; }
+}
+
+/* Phones: the two page links need the room of the logo */
+@media (max-width: 480px) {
+  .brand { display: none; }
+  .topbar { gap: 6px; padding: 0 8px; }
+  .icon-button { padding: 0 8px; }
+  .nav a { padding: 0 6px; font-size: 12px; }
+  .top-stats { min-width: 0; }
+  .pill { overflow: hidden; text-overflow: ellipsis; padding: 2px 7px; font-size: 11px; }
 }

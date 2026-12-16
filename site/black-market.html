@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Albion – craft pour le Black Market</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="menu" class="icon-button" type="button" aria-controls="side" aria-expanded="false">Réglages</button>
+    <div class="brand">
+      <span class="logo" aria-hidden="true">A</span>
+      <h1>ALBION <span>Routes</span></h1>
+    </div>
+    <nav class="nav" aria-label="Pages">
+      <a href="./">Routes</a>
+      <a href="black-market.html" aria-current="page">Black Market</a>
+    </nav>
+    <div class="top-stats">
+      <span id="age-pill" class="pill" hidden></span>
+      <span id="status" class="muted" aria-live="polite"></span>
+    </div>
+  </header>
+
+  <p id="notice" class="banner" role="status" hidden></p>
+
+  <div class="shell">
+    <aside id="side" class="side" aria-label="Réglages et filtres">
+      <details class="group" open>
+        <summary>Items</summary>
+        <label class="field">
+          <span class="label">Famille</span>
+          <select id="f-family"></select>
+        </label>
+        <label class="field">
+          <span class="label">Modèle</span>
+          <select id="f-model"></select>
+        </label>
+        <div class="field">
+          <span class="label">Tier</span>
+          <div id="f-tiers" class="chips"></div>
+        </div>
+        <div class="field">
+          <span class="label">Enchantement</span>
+          <div id="f-enchants" class="chips"></div>
+        </div>
+      </details>
+
+      <details class="group" open>
+        <summary>Craft</summary>
+        <label class="field">
+          <span class="label">Ville de craft (achat des matières)</span>
+          <select id="p-city"></select>
+        </label>
+        <p id="city-hint" class="muted fineprint"></p>
+        <label class="check"><input id="p-focus" type="checkbox"> Utiliser le Focus</label>
+        <label class="field">
+          <span class="label">Station : silver par 100 nutrition</span>
+          <input id="p-fee" type="number" min="0" step="10" value="0" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span class="label">Frais fixes par craft</span>
+          <input id="p-flat" type="number" min="0" step="10" value="0" inputmode="numeric">
+        </label>
+      </details>
+
+      <details class="group" open>
+        <summary>Vente et risque</summary>
+        <label class="check"><input id="p-premium" type="checkbox" checked> Compte Premium (taxe 4 % au lieu de 8 %)</label>
+        <label class="field">
+          <span class="label">Mode de vente</span>
+          <select id="p-mode">
+            <option value="instant">Vente directe aux ordres d'achat</option>
+            <option value="order">Ordre de vente (+ 2,5 %)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Qualité de référence</span>
+          <select id="p-quality">
+            <option value="1">Normale</option>
+            <option value="2">Bonne</option>
+            <option value="3">Exceptionnelle</option>
+            <option value="4">Excellente</option>
+            <option value="5">Chef-d'œuvre</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Taux de perte estimé (%)</span>
+          <input id="p-loss" type="number" min="0" max="100" step="1" value="0" inputmode="decimal">
+        </label>
+        <label class="field">
+          <span class="label">Prix périmé au-delà de (heures)</span>
+          <input id="p-age" type="number" min="1" step="1" value="24" inputmode="numeric">
+        </label>
+      </details>
+
+      <button id="reset" class="ghost" type="button">Réinitialiser les réglages</button>
+      <p id="source" class="muted fineprint">Chargement des recettes…</p>
+    </aside>
+
+    <main class="main">
+      <section class="stats" aria-label="Résumé">
+        <div class="stat"><span class="stat-label">Lignes chiffrées</span><strong id="s-priced">–</strong></div>
+        <div class="stat"><span class="stat-label">Meilleure marge</span><strong id="s-margin">–</strong></div>
+        <div class="stat"><span class="stat-label">Meilleur profit par craft</span><strong id="s-profit" class="accent">–</strong></div>
+      </section>
+
+      <div class="bar">
+        <p id="count" class="muted" aria-live="polite"></p>
+        <div class="actions">
+          <label class="sort">
+            <span class="label">Trier par</span>
+            <select id="f-sort">
+              <option value="margin">Marge</option>
+              <option value="profit">Profit net</option>
+              <option value="expectedProfit">Profit espéré</option>
+              <option value="price">Prix Black Market</option>
+              <option value="cost">Coût de craft</option>
+              <option value="volume">Vendus par jour</option>
+              <option value="age">Âge des prix</option>
+              <option value="tier">Tier</option>
+              <option value="name">Nom</option>
+            </select>
+          </label>
+          <button id="refresh" class="ghost" type="button">Actualiser les prix</button>
+        </div>
+      </div>
+
+      <section class="table-wrap" aria-label="Résultats">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="name" scope="col">Item</th>
+              <th data-sort="price" scope="col" class="num">Prix Black Market</th>
+              <th data-sort="cost" scope="col" class="num">Coût de craft</th>
+              <th data-sort="profit" scope="col" class="num">Profit net</th>
+              <th data-sort="margin" scope="col" class="num">Marge</th>
+              <th data-sort="expectedProfit" scope="col" class="num">Profit espéré</th>
+              <th data-sort="volume" scope="col" class="num">Vendus / jour</th>
+              <th data-sort="age" scope="col" class="num">Âge des prix</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+
+      <section class="recap" aria-label="Budget d'investissement">
+        <label class="field">
+          <span class="label">Budget d'investissement</span>
+          <input id="b-budget" type="number" min="0" step="10000" value="0" inputmode="numeric">
+        </label>
+        <div class="figure"><span class="label">Lignes cochées</span><strong id="b-lines">0</strong></div>
+        <div class="figure"><span class="label">Crafts</span><strong id="b-quantity">–</strong></div>
+        <div class="figure"><span class="label">Investi</span><strong id="b-cost">–</strong></div>
+        <div class="figure"><span class="label">Profit total</span><strong id="b-profit">–</strong></div>
+        <div class="figure"><span class="label">Profit espéré</span><strong id="b-expected">–</strong></div>
+        <button id="b-clear" class="ghost" type="button">Tout décocher</button>
+        <p id="b-hint" class="muted fineprint"></p>
+        <ul id="b-list"></ul>
+      </section>
+
+      <footer class="muted">
+        Craft sans spécialisation, matières et artefacts achetés au prix de vente le plus bas de la ville de craft, produit vendu au Black Market de Caerleon.
+        Le retour de ressources ne s'applique pas aux artefacts. La marge est le profit net divisé par le coût de craft.
+        Profit espéré = profit net × (1 − taux de perte) − coût × taux de perte.
+        « Vendus / jour » est la moyenne des 7 derniers jours telle que la source la publie, pour la qualité de référence puis toutes qualités confondues : un ordre de grandeur, souvent absent.
+        Le budget est partagé à parts égales entre les lignes cochées, les ressources rendues étant réinvesties.
+      </footer>
+    </main>
+  </div>
+  <div id="backdrop" class="backdrop" hidden></div>
+  <script type="module" src="black-market.js"></script>
+</body>
+</html>

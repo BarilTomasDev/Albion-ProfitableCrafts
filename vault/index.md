@@ -16,6 +16,7 @@ Site statique (GitHub Pages) qui calcule la rentabilité du craft dans Albion On
 | [[formulas]] | Taxes, frais, retour de ressources, Focus, profit — avec niveau de confirmation |
 | [[quality]] | Prix absents ou périmés, volume de vente, score de confiance |
 | [[front]] | Interface : données exportées, écran, ce qui manque |
+| [[black-market]] | Page Black Market : formules, hypothèses, sources de données |
 | [[roadmap]] | Découpage en versions (MVP puis suite) |
 | [[estimates]] | Temps, coût, maintenance |
 | [[risks]] | Risques et points bloquants |

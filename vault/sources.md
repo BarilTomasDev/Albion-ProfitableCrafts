@@ -10,6 +10,7 @@ Retour à [[index]]. Consultées le 2026-12-05.
 - Facturation GitHub Actions : <https://docs.github.com/en/billing/concepts/product-billing/github-actions> (runners standard gratuits en dépôt public).
 - Annonce tarifaire GitHub : <https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/> (usage en dépôt public reste gratuit).
 - Limites GitHub Pages : <https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits> (1 Go, 100 Go/mois souple, 10 builds/h hors workflow Actions).
+- Valeurs d'item des ressources enchantées : `items.json` des dumps, consulté le 2026-12-07.
 - Wiki officiel, taxes de marché : <https://wiki.albiononline.com/wiki/Marketplace> (résumé obtenu par recherche ; page non ouvrable en direct, erreur 403).
 
 ## Tierces 🟡

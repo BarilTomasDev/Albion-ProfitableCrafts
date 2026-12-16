@@ -25,9 +25,14 @@ export const NUTRITION_PER_VALUE = 0.1125;
 export const stationFee = (itemValue: number, silverPer100Nutrition: number): number =>
   (itemValue * NUTRITION_PER_VALUE * silverPer100Nutrition) / 100;
 
+/** Silver the ingredients of one craft cost, the expected return taken off the returnable ones. */
+export const ingredientCost = (lines: readonly { count: number; unitPrice: number; returnable: boolean }[], rate: number): number =>
+  lines.reduce((sum, line) => sum + line.count * line.unitPrice * (line.returnable ? 1 - rate : 1), 0);
+
 /**
  * Local production bonus of a city for a crafting category.
  * Base city bonus (crafting, or refining for resources) plus the category bonus when the city specialises in it.
+ * `daily` takes any other bonus added on top: event of the day, Focus.
  */
 export function productionBonus(city: CityBonus, category: string | null, daily = 0, refining = false): number {
   const specialisation = category ? (city.categories[category] ?? 0) : 0;

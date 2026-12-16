@@ -5,45 +5,7 @@ import { SCENARIOS, bestPerKey } from "./engine/calc/ranking.js";
 import { AlbionApiClient } from "./engine/api/client.js";
 import { MARKET_CITIES, SELL_CITIES, computeRoutes, defaultParams, refiningTable, selectScope } from "./engine/calc/routes.js";
 import { decodeHistory, decodePrices } from "./engine/site/snapshot.js";
-
-const CATEGORY_LABELS = {
-  tools: "Outils",
-  gatherergear: "Tenues de récolte",
-  bag: "Sacs",
-  cape: "Capes",
-  sword: "Épées",
-  bow: "Arcs",
-  crossbow: "Arbalètes",
-  dagger: "Dagues",
-  axe: "Haches",
-  hammer: "Marteaux",
-  mace: "Masses",
-  spear: "Lances",
-  quarterstaff: "Bâtons",
-  knuckles: "Poings",
-  firestaff: "Bâtons de feu",
-  froststaff: "Bâtons de givre",
-  holystaff: "Bâtons sacrés",
-  arcanestaff: "Bâtons arcaniques",
-  cursestaff: "Bâtons maudits",
-  naturestaff: "Bâtons de nature",
-  shapeshifterstaff: "Bâtons de métamorphe",
-  offhand: "Mains gauches",
-  plate_armor: "Armures de plaques",
-  plate_helmet: "Casques de plaques",
-  plate_shoes: "Bottes de plaques",
-  leather_armor: "Armures de cuir",
-  leather_helmet: "Capuches de cuir",
-  leather_shoes: "Bottes de cuir",
-  cloth_armor: "Robes",
-  cloth_helmet: "Capuches de tissu",
-  cloth_shoes: "Sandales",
-  wood: "Raffinage : planches",
-  ore: "Raffinage : barres de métal",
-  hide: "Raffinage : cuir",
-  fiber: "Raffinage : tissu",
-  rock: "Raffinage : pierre taillée",
-};
+import { $, categoryLabel, debounce, el, fillSelect, fmt, setupDrawer } from "./common.js";
 
 const SCENARIO_LABELS = {
   free: "Libre",
@@ -55,23 +17,6 @@ const SCENARIO_LABELS = {
 const PRESET_LABELS = { none: "Aucun (0)", mid: "Moyen (500)", max: "Maximum (1 000)" };
 
 const NO_CATEGORY = "__none";
-const $ = (id) => document.getElementById(id);
-const fmt = (n) => Math.round(n).toLocaleString("fr-FR");
-const categoryLabel = (c) => CATEGORY_LABELS[c] ?? (c ? c.replaceAll("_", " ") : "Autre");
-
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "class") node.className = v;
-    else node.setAttribute(k, v);
-  }
-  for (const child of children) node.append(child);
-  return node;
-}
-
-function fillSelect(select, options) {
-  for (const [value, label] of options) select.append(el("option", { value }, label));
-}
 
 const TIERS = [4, 5, 6, 7, 8];
 const CONFIDENCES = ["A", "B", "C"];
@@ -462,14 +407,6 @@ function showStaleness() {
   }
 }
 
-function debounce(fn, ms) {
-  let timer;
-  return () => {
-    clearTimeout(timer);
-    timer = setTimeout(fn, ms);
-  };
-}
-
 function setup(snapshot) {
   state.snapshot = snapshot;
   state.now = snapshot.generatedAt;
@@ -536,13 +473,7 @@ function setup(snapshot) {
     syncAvoid(true);
     recompute();
   });
-  const setMenu = (open) => {
-    document.body.classList.toggle("menu-open", open);
-    $("menu").setAttribute("aria-expanded", String(open));
-    $("backdrop").hidden = !open;
-  };
-  $("menu").addEventListener("click", () => setMenu(!document.body.classList.contains("menu-open")));
-  $("backdrop").addEventListener("click", () => setMenu(false));
+  setupDrawer();
   $("export").addEventListener("click", exportCsv);
   $("refresh").addEventListener("click", refreshPrices);
   for (const th of document.querySelectorAll("th[data-sort]")) {

@@ -1,7 +1,7 @@
 import { hasArtefact, isRefining, isReturnable, isTradableRecipe } from "../recipes/helpers.ts";
 import type { CityBonuses } from "../recipes/bonuses.ts";
 import type { CraftItem, Recipe } from "../recipes/types.ts";
-import { netInstantSale, netSellOrder, productionBonus, returnRate, stationFee } from "./formulas.ts";
+import { ingredientCost, netInstantSale, netSellOrder, productionBonus, returnRate, stationFee } from "./formulas.ts";
 import type { PriceBook } from "./price-book.ts";
 import { qualityDistribution } from "./quality.ts";
 
@@ -290,8 +290,7 @@ function unitResolver(refining: ReadonlyMap<string, CraftItem>, book: PriceBook,
         const feeRate = params.stationFeeByCity[craftCity] ?? params.stationFeePer100Nutrition;
         const feeKnown = recipe.value !== undefined;
         const stationCost = params.stationFeePerCraft + (feeKnown ? stationFee(recipe.value as number, feeRate) : 0);
-        const inputs = steps.reduce((sum, m) => sum + m.count * m.unitPrice * (m.returnable ? 1 - rate : 1), 0);
-        const unitPrice = (inputs + stationCost + recipe.silver) / recipe.amount;
+        const unitPrice = (ingredientCost(steps, rate) + stationCost + recipe.silver) / recipe.amount;
         if (best && unitPrice >= best.unitPrice) continue;
         best = {
           id: item.id,
@@ -430,7 +429,7 @@ export function computeRoutes(
       const unknownInnerFee = materials.some(hasUnknownFee);
 
       for (const [craftCity, rate] of rates) {
-        const materialsCost = materials.reduce((sum, m) => sum + m.count * m.unitPrice * (m.returnable ? 1 - rate : 1), 0);
+        const materialsCost = ingredientCost(materials, rate);
         const feeRate = params.stationFeeByCity[craftCity] ?? params.stationFeePer100Nutrition;
         const feeKnown = recipe.value !== undefined;
         const stationCost = params.stationFeePerCraft + (feeKnown ? stationFee(recipe.value as number, feeRate) : 0);

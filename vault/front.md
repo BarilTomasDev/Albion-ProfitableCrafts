@@ -26,6 +26,10 @@ Dossier `site/`, sans framework : `index.html`, `styles.css`, `app.js` (modules 
 - Essai local : `npm run build:site`, puis `npm run site` (<http://localhost:4173>).
 - Les résultats de la page coïncident avec ceux du rapport en ligne de commande (mêmes profits sur les premières lignes ; sans Premium le profit baisse ; 5 000 de frais de station retirent exactement 5 000 par craft).
 
+## Page Black Market (2026-12-07)
+
+Seconde page, `site/black-market.html`, reliée par la navigation de la barre du haut. Contrairement à la page Routes, elle demande ses prix à l'API depuis le navigateur ([[black-market]]). Les fonctions d'affichage communes sont dans `site/common.js`. Sous 480 px le logo laisse la place aux deux liens (vérifié à 375 px sur les deux pages).
+
 ## Déploiement
 
 Workflow `update-site.yml` : toutes les 30 minutes (minutes 7 et 37), à la demande, et à chaque push qui touche le site ou le code. Étapes : installation, compilation du moteur, récupération des données, publication sur Pages par artefact. Si la récupération échoue (limite de débit, API indisponible), le job s'arrête et le site garde ses dernières données. **En ligne depuis le 2026-12-06** : <https://bariltomasdev.github.io/Albion-ProfitableCrafts/>. Source Pages réglée sur « GitHub Actions ». Premier run complet réussi : la récupération des prix depuis un runner GitHub prend 9 s, sans limitation de débit, ce qui lève une grande partie du risque sur l'IP partagée ([[risks]] R4) ; à surveiller sur plusieurs jours. Page servie compressée : le fichier de données pèse 264 Ko. Cron désactivé après 60 jours sans activité du dépôt ([[architecture]]).

@@ -22,6 +22,7 @@ npm run probe -- --requests 100
 - `npm run probe` vérifie le client d'API en conditions réelles, en respectant les limites du service.
 - `npm run names` génère `data/item-names.json` (noms des ingrédients).
 - `npm run build:site` compile le moteur pour le navigateur et récupère les prix ; `npm run site` sert la page sur <http://localhost:4173>.
+- La page `black-market.html` chiffre le craft revendu au Black Market ; ses réglages par défaut sont dans `data/black-market-config.json`.
 
 ## Documentation
 
